@@ -1,0 +1,389 @@
+{
+ "client": "Stewart's Automotive Group",
+ "website": "https://stewartsautogroup.com",
+ "pagesCrawled": 1,
+ "contacts": {
+  "emails": [],
+  "phones": [],
+  "whatsapp": []
+ },
+ "socials": [],
+ "warnings": [
+  "Homepage looked JavaScript-rendered; used a rendering fallback for it.",
+  "Only 1 pages could be read. The inventory may load with JavaScript, so some vehicles can be missing.",
+  "2 page requests failed."
+ ],
+ "analysis": {
+  "business_summary": "Stewart's Automotive Group operates multiple locations in Jamaica offering automotive showrooms, service workshops, and parts stores. The company provides a wide range of new and pre-owned vehicles from various brands, alongside related services such as finance, rentals, and industrial equipment.",
+  "business_type": "dealer",
+  "what_they_sell": [
+   {
+    "item": "Jolion Pro",
+    "brand": "GWM",
+    "category": "New Vehicles",
+    "notes": "2026 model"
+   },
+   {
+    "item": "Destinator",
+    "brand": "Mitsubishi",
+    "category": "New Vehicles",
+    "notes": "2026 model"
+   },
+   {
+    "item": "Tank 500",
+    "brand": "GWM",
+    "category": "New Vehicles",
+    "notes": "2026 model"
+   },
+   {
+    "item": "Tank 300",
+    "brand": "GWM",
+    "category": "New Vehicles",
+    "notes": "2026 model"
+   },
+   {
+    "item": "P-Series Sahar",
+    "brand": "GWM",
+    "category": "New Vehicles",
+    "notes": "2026 model"
+   },
+   {
+    "item": "P-Series",
+    "brand": "GWM",
+    "category": "New Vehicles",
+    "notes": "2026 model"
+   },
+   {
+    "item": "Vehicles",
+    "brand": "Suzuki",
+    "category": "New Cars",
+    "notes": "Mentioned in navigation"
+   },
+   {
+    "item": "Vehicles",
+    "brand": "Mercedes-Benz",
+    "category": "Luxury Cars",
+    "notes": "Linked via partner site"
+   },
+   {
+    "item": "Vehicles",
+    "brand": "Jaguar",
+    "category": "Luxury Cars",
+    "notes": "Linked via partner site"
+   },
+   {
+    "item": "Vehicles",
+    "brand": "Land Rover",
+    "category": "Luxury Cars",
+    "notes": "Linked via partner site"
+   },
+   {
+    "item": "Motorcycles",
+    "brand": "Honda",
+    "category": "Motorcycles",
+    "notes": "Linked via partner site"
+   }
+  ],
+  "price_range": {
+   "currency": "unknown",
+   "low": null,
+   "high": null,
+   "tier": "unknown",
+   "evidence": ""
+  },
+  "target_customers": "Car buyers, fleet operators, and individuals needing vehicle servicing, parts, rentals, or industrial equipment in Jamaica.",
+  "stock_signals": "Offers a diverse inventory of new cars (including brands like Suzuki, Mitsubishi, Mercedes-Benz, Jaguar, Land Rover, and GWM), pre-owned vehicles, motorcycles, and parts with active service workshops.",
+  "gaps_or_opportunities": [
+   "Transparent pricing and online vehicle inventory details could be expanded directly on the main site."
+  ],
+  "confidence": "high"
+ },
+ "offer": {
+  "fit_assessment": "Stewart's Automotive Group is a prominent multi-brand dealer in Jamaica with strong brand connections to Honda and Suzuki, alongside diverse mainstream and luxury offerings. Our ready stock includes high-demand models from these preferred brands as well as complementary top-tier SUVs and hybrids that will seamlessly expand your showroom inventory.",
+  "recommended_items": [
+   {
+    "inventory_item": "2021 Honda Vezel",
+    "stock_id": "S2",
+    "qty_suggested": 1,
+    "year": 2021,
+    "make": "Honda",
+    "model": "Vezel",
+    "grade": "",
+    "fuel": "Hybrid",
+    "transmission": "Automatic",
+    "color": "Meteoroid Gray",
+    "qty_in_stock": 1,
+    "matches_dealer": "same_brand",
+    "why_it_fits": "This Honda Vezel hybrid directly matches your brand lineup and appeals to eco-conscious buyers in Jamaica."
+   },
+   {
+    "inventory_item": "2022 Suzuki Swift",
+    "stock_id": "S6",
+    "qty_suggested": 1,
+    "year": 2022,
+    "make": "Suzuki",
+    "model": "Swift",
+    "grade": "",
+    "fuel": "Petrol",
+    "transmission": "Automatic",
+    "color": "Flame Orange",
+    "qty_in_stock": 1,
+    "matches_dealer": "same_brand",
+    "why_it_fits": "A popular Suzuki Swift matching your existing brand representation for compact vehicles."
+   },
+   {
+    "inventory_item": "2021 Honda Fit",
+    "stock_id": "S8",
+    "qty_suggested": 1,
+    "year": 2021,
+    "make": "Honda",
+    "model": "Fit",
+    "grade": "",
+    "fuel": "Hybrid",
+    "transmission": "Automatic",
+    "color": "Crystal Black",
+    "qty_in_stock": 1,
+    "matches_dealer": "same_brand",
+    "why_it_fits": "The Honda Fit hybrid is a proven favorite in the local market for fuel efficiency and reliability."
+   },
+   {
+    "inventory_item": "2024 Honda Elevate",
+    "stock_id": "S28",
+    "qty_suggested": 1,
+    "year": 2024,
+    "make": "Honda",
+    "model": "Elevate",
+    "grade": "",
+    "fuel": "Petrol",
+    "transmission": "Automatic",
+    "color": "Phoenix Orange",
+    "qty_in_stock": 1,
+    "matches_dealer": "same_brand",
+    "why_it_fits": "This late-model Honda Elevate adds a fresh compact SUV option from a trusted brand to your catalog."
+   },
+   {
+    "inventory_item": "2023 Honda Amaze",
+    "stock_id": "S45",
+    "qty_suggested": 1,
+    "year": 2023,
+    "make": "Honda",
+    "model": "Amaze",
+    "grade": "",
+    "fuel": "Petrol",
+    "transmission": "Automatic",
+    "color": "Meteoroid Grey",
+    "qty_in_stock": 1,
+    "matches_dealer": "same_brand",
+    "why_it_fits": "The Honda Amaze provides a reliable and fuel-efficient sedan option well-suited for everyday drivers and fleets."
+   },
+   {
+    "inventory_item": "2023 Honda City",
+    "stock_id": "S61",
+    "qty_suggested": 1,
+    "year": 2023,
+    "make": "Honda",
+    "model": "City",
+    "grade": "",
+    "fuel": "Petrol",
+    "transmission": "Manual",
+    "color": "Lunar Silver",
+    "qty_in_stock": 1,
+    "matches_dealer": "same_brand",
+    "why_it_fits": "This Honda City expands your passenger car selection with a comfortable and modern design."
+   },
+   {
+    "inventory_item": "2023 Honda Elevate",
+    "stock_id": "S75",
+    "qty_suggested": 1,
+    "year": 2023,
+    "make": "Honda",
+    "model": "Elevate",
+    "grade": "",
+    "fuel": "Petrol",
+    "transmission": "Manual",
+    "color": "Golden Brown",
+    "qty_in_stock": 1,
+    "matches_dealer": "same_brand",
+    "why_it_fits": "An additional Honda Elevate variant to help satisfy strong customer demand for dependable SUVs."
+   }
+  ],
+  "offer_summary": "We are pleased to present a curated selection of ready-stock Honda and Suzuki vehicles specifically chosen to complement your dealership lineup. These units are available for immediate shipment to support your showroom inventory in Jamaica.",
+  "whatsapp_message": "Hello, this is Chiyo Aki. We have these vehicles in stock for Jamaica: 2021 Honda Vezel, 2022 Suzuki Swift, 2021 Honda Fit, 2024 Honda Elevate and 3 more.\n\n[ADD PRICE]\n\nLet us know if you are interested and we will share the details.",
+  "email_subject": "Vehicles in stock for Jamaica",
+  "email_body": "Hello,\n\nThis is Chiyo Aki. We currently have the following vehicles in stock for Jamaica:\n\n- 2021 Honda Vezel (qty 1)\n- 2022 Suzuki Swift (qty 1)\n- 2021 Honda Fit (qty 1)\n- 2024 Honda Elevate (qty 1)\n- 2023 Honda Amaze (qty 1)\n- 2023 Honda City (qty 1)\n- 2023 Honda Elevate (qty 1)\n\n[ADD PRICE]\n\nIf you are interested, please let us know and we will share the full details.\n\nBest regards,\nChiyo Aki",
+  "objection_handling": [
+   "Our export logistics team ensures prompt shipping coordination and comprehensive documentation for seamless clearance in Jamaica.",
+   "All recommended units undergo rigorous quality checks prior to departure to guarantee they arrive in excellent condition for your customers."
+  ],
+  "next_steps": [
+   "Review the suggested stock list and confirm your preferred allocation.",
+   "Request formal proforma invoices and shipping timelines from our sales desk.",
+   "Finalize the shipping schedule and arrange port delivery to Jamaica."
+  ]
+ },
+ "country": "Jamaica",
+ "dealer_vehicles_found": 6,
+ "dealer_summary": [
+  {
+   "make": "GWM",
+   "model": "Jolion Pro",
+   "count": 1,
+   "year_from": 2026,
+   "year_to": 2026
+  },
+  {
+   "make": "Mitsubishi",
+   "model": "Destinator",
+   "count": 1,
+   "year_from": 2026,
+   "year_to": 2026
+  },
+  {
+   "make": "GWM",
+   "model": "Tank 500",
+   "count": 1,
+   "year_from": 2026,
+   "year_to": 2026
+  },
+  {
+   "make": "GWM",
+   "model": "Tank 300",
+   "count": 1,
+   "year_from": 2026,
+   "year_to": 2026
+  },
+  {
+   "make": "GWM",
+   "model": "P-Series Sahar",
+   "count": 1,
+   "year_from": 2026,
+   "year_to": 2026
+  },
+  {
+   "make": "GWM",
+   "model": "P-Series",
+   "count": 1,
+   "year_from": 2026,
+   "year_to": 2026
+  }
+ ],
+ "dealer_vehicles": [
+  {
+   "make": "GWM",
+   "model": "Jolion Pro",
+   "year": 2026,
+   "trim_or_grade": "",
+   "body_type": "",
+   "fuel": "",
+   "transmission": "",
+   "drive": "",
+   "mileage": "",
+   "color": "",
+   "condition": "new",
+   "price_listed": "J$5,990,000",
+   "stock_no_or_vin": "",
+   "status": "available",
+   "source_url": "https://stewartsautogroup.com"
+  },
+  {
+   "make": "Mitsubishi",
+   "model": "Destinator",
+   "year": 2026,
+   "trim_or_grade": "",
+   "body_type": "",
+   "fuel": "",
+   "transmission": "",
+   "drive": "",
+   "mileage": "",
+   "color": "",
+   "condition": "new",
+   "price_listed": "J$6,900,000",
+   "stock_no_or_vin": "",
+   "status": "available",
+   "source_url": "https://stewartsautogroup.com"
+  },
+  {
+   "make": "GWM",
+   "model": "Tank 500",
+   "year": 2026,
+   "trim_or_grade": "HEV",
+   "body_type": "",
+   "fuel": "Hybrid",
+   "transmission": "",
+   "drive": "",
+   "mileage": "",
+   "color": "",
+   "condition": "new",
+   "price_listed": "J$15,000,000",
+   "stock_no_or_vin": "",
+   "status": "available",
+   "source_url": "https://stewartsautogroup.com"
+  },
+  {
+   "make": "GWM",
+   "model": "Tank 300",
+   "year": 2026,
+   "trim_or_grade": "HEV",
+   "body_type": "",
+   "fuel": "Hybrid",
+   "transmission": "",
+   "drive": "",
+   "mileage": "",
+   "color": "",
+   "condition": "new",
+   "price_listed": "J$11,500,000",
+   "stock_no_or_vin": "",
+   "status": "available",
+   "source_url": "https://stewartsautogroup.com"
+  },
+  {
+   "make": "GWM",
+   "model": "P-Series Sahar",
+   "year": 2026,
+   "trim_or_grade": "PHEV",
+   "body_type": "",
+   "fuel": "Plug-in Hybrid",
+   "transmission": "",
+   "drive": "",
+   "mileage": "",
+   "color": "",
+   "condition": "new",
+   "price_listed": "J$12,300,000",
+   "stock_no_or_vin": "",
+   "status": "available",
+   "source_url": "https://stewartsautogroup.com"
+  },
+  {
+   "make": "GWM",
+   "model": "P-Series",
+   "year": 2026,
+   "trim_or_grade": "Offroad",
+   "body_type": "",
+   "fuel": "",
+   "transmission": "",
+   "drive": "4WD",
+   "mileage": "",
+   "color": "",
+   "condition": "new",
+   "price_listed": "J$9,500,000",
+   "stock_no_or_vin": "",
+   "status": "available",
+   "source_url": "https://stewartsautogroup.com"
+  }
+ ],
+ "brands_mentioned_without_listing": [
+  "Suzuki",
+  "Mitsubishi",
+  "Mercedes-Benz",
+  "Jaguar",
+  "Land Rover",
+  "GWM",
+  "Honda Motorcycle",
+  "H7",
+  "JolionMAX",
+  "Fronx"
+ ],
+ "our_stock_count": 96,
+ "runId": "demo-stewarts",
+ "savedAt": "2026-12-11T20:15:00.000Z"
+}

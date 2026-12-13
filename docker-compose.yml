@@ -1,0 +1,14 @@
+services:
+  dashboard:
+    build: .
+    container_name: chiyo-aki-dashboard
+    ports:
+      - "3200:3000"
+    env_file:
+      - path: .env
+        required: false
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./data:/app/data
+    restart: unless-stopped

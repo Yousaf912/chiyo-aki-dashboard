@@ -1,0 +1,938 @@
+{
+  "name": "Website data - dashboard workflow",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "6c12666f-d9f6-454c-be20-2194759e504f",
+      "name": "Manual Test",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "1",
+              "name": "clientName",
+              "value": "Test Client",
+              "type": "string"
+            },
+            {
+              "id": "2",
+              "name": "websiteUrl",
+              "value": "https://PASTE-DEALER-WEBSITE-HERE.com",
+              "type": "string"
+            },
+            {
+              "id": "3",
+              "name": "country",
+              "value": "Jamaica",
+              "type": "string"
+            },
+            {
+              "id": "4",
+              "name": "saveToSheet",
+              "value": "false",
+              "type": "boolean"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "38641a0b-8b9f-4b94-89bc-28af336771fc",
+      "name": "Test Link",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        260,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "1",
+              "name": "runId",
+              "value": "={{ $json.body?.runId || $json.runId || 'run-' + Date.now() }}",
+              "type": "string"
+            },
+            {
+              "id": "2",
+              "name": "clientName",
+              "value": "={{ $json.body?.clientName || $json.clientName || 'Test Client' }}",
+              "type": "string"
+            },
+            {
+              "id": "3",
+              "name": "websiteUrl",
+              "value": "={{ $json.body?.websiteUrl || $json.websiteUrl || 'https://example.com' }}",
+              "type": "string"
+            },
+            {
+              "id": "4",
+              "name": "country",
+              "value": "={{ $json.body?.country || $json.country || 'Jamaica' }}",
+              "type": "string"
+            },
+            {
+              "id": "5",
+              "name": "callbackUrl",
+              "value": "={{ $json.body?.callbackUrl || $json.callbackUrl || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "6",
+              "name": "saveToSheet",
+              "value": "={{ ($json.body?.saveToSheet ?? $json.saveToSheet) !== false }}",
+              "type": "boolean"
+            },
+            {
+              "id": "7",
+              "name": "ourCompany",
+              "value": "Chiyo Aki",
+              "type": "string"
+            },
+            {
+              "id": "8",
+              "name": "maxPages",
+              "value": "100",
+              "type": "number"
+            },
+            {
+              "id": "9",
+              "name": "maxTotalChars",
+              "value": "240000",
+              "type": "number"
+            },
+            {
+              "id": "10",
+              "name": "geminiModel",
+              "value": "gemini-flash-lite-latest",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "f08f07d9-adb0-46d0-aa62-55a168a162a7",
+      "name": "Input",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        520,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "value": "",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "",
+          "mode": "list"
+        },
+        "options": {}
+      },
+      "id": "f8aaab8b-f87c-4553-9ab1-0bf98d601dec",
+      "name": "Read Our Stock Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        780,
+        180
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const textOf = (res) => ((((res && res.candidates || [])[0] || {}).content || {}).parts || []).map((p) => p.text || '').join('');\nconst parseJson = (raw) => {\n  raw = String(raw || '').trim().replace(/^```(?:json)?\\s*/i, '').replace(/```\\s*$/, '');\n  try { return JSON.parse(raw); } catch (e) {}\n  const m = raw.match(/\\{[\\s\\S]*\\}/);\n  if (m) { try { return JSON.parse(m[0]); } catch (e) {} }\n  // output cut off: keep everything up to the last complete item and close the brackets\n  const stack = []; let inStr = false, esc = false, best = null;\n  for (let i = 0; i < raw.length; i++) {\n    const c = raw[i];\n    if (inStr) { if (esc) esc = false; else if (c === '\\\\') esc = true; else if (c === '\"') inStr = false; continue; }\n    if (c === '\"') inStr = true;\n    else if (c === '{' || c === '[') stack.push(c);\n    else if (c === '}' || c === ']') { stack.pop(); if (stack.length <= 2) best = { pos: i + 1, stack: stack.slice() }; }\n  }\n  if (best) {\n    const closers = best.stack.reverse().map((c) => (c === '{' ? '}' : ']')).join('');\n    try { return JSON.parse(raw.slice(0, best.pos) + closers); } catch (e) {}\n  }\n  return null;\n};\nconst str = (v) => (v === null || v === undefined ? '' : String(v).trim());\nconst base = $('Input').first().json;\nconst rows = $input.all().map((i) => i.json || {});\nconst nk = (s) => String(s).toLowerCase().replace(/[^a-z0-9]/g, '');\nconst F = {\n  make: ['make', 'brand', 'manufacturer'], model: ['model', 'modelname'], year: ['year', 'modelyear', 'manufactureyear', 'yom'],\n  grade: ['grade', 'trim', 'gradetrim', 'variant'], body: ['body', 'bodytype', 'type'], fuel: ['fuel', 'fueltype'],\n  transmission: ['transmission', 'gearbox', 'trans'], drive: ['drive', 'drivetype', 'drivetrain', '4wd2wd'], color: ['color', 'colour'],\n  mileage: ['mileage', 'km', 'kms', 'odometer'], qty: ['qty', 'quantity', 'units', 'stock', 'available', 'count', 'nos'],\n  id: ['stockno', 'stocknumber', 'chassis', 'chassisno', 'vin', 'id', 'ref', 'refno', 'code'],\n  status: ['status', 'availability'], notes: ['notes', 'note', 'remarks', 'comment', 'comments', 'description'],\n  name: ['vehicle', 'item', 'name', 'car', 'vehiclename', 'title', 'unit'],\n};\nconst PRICE = /price|cost|fob|cif|usd|jmd|amount|rate|margin/i;\nconst SKIP_STATUS = /sold|reserved|unavailable|on hold|hold|shipped|booked/i;\nconst colOf = {};\nconst headers = new Set();\nrows.forEach((r) => Object.keys(r).forEach((k) => headers.add(k)));\nfor (const h of headers) {\n  if (PRICE.test(h)) { colOf[h] = '__price'; continue; }\n  for (const [f, names] of Object.entries(F)) { if (names.includes(nk(h))) { colOf[h] = f; break; } }\n}\nconst mapped = new Set(Object.values(colOf));\nif (!mapped.has('make') && !mapped.has('model') && !mapped.has('name')) {\n  throw new Error('The stock sheet needs a Make and Model column (or a single Vehicle/Item column). Columns found: ' + [...headers].join(', '));\n}\nconst stock = [];\nlet skipped = 0;\nfor (const r of rows) {\n  const v = {};\n  const extra = [];\n  for (const [k, val] of Object.entries(r)) {\n    const f = colOf[k];\n    if (f === '__price') continue;\n    if (f) { if (str(val)) v[f] = str(val); }\n    else if (str(val)) extra.push(k + ': ' + str(val));\n  }\n  if (!v.make && !v.model && !v.name) continue;\n  if (v.status && SKIP_STATUS.test(v.status)) { skipped++; continue; }\n  const model = v.model || v.name || '';\n  stock.push({\n    make: v.make || '', model, year: Number(v.year) || null, grade_or_trim: v.grade || '', body_type: v.body || '', fuel: v.fuel || '',\n    transmission: v.transmission || '', drive: v.drive || '', color: v.color || '', mileage: v.mileage || '',\n    qty: Math.max(1, Number(String(v.qty || '').replace(/[^0-9.]/g, '')) || 1),\n    stock_no_or_chassis: v.id || '', notes: [v.notes, ...extra].filter(Boolean).join('; ').slice(0, 200),\n  });\n}\nstock.forEach((s, i) => { s.id = 'S' + (i + 1); });\nif (!stock.length) throw new Error('No available vehicles found in the stock sheet (' + rows.length + ' rows read, ' + skipped + ' marked sold/reserved).');\nconst warnings = [];\nif (skipped) warnings.push(skipped + ' stock rows were skipped because their status is sold or reserved.');\nconst { stockText, ...rest } = base;\nreturn [{ json: { ...rest, stock, warnings } }];"
+      },
+      "id": "ba6490ea-a7cd-4715-b3ac-9bd5f93694d3",
+      "name": "Parse Stock",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1040,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.first().json;\nconst startUrl = String(input.websiteUrl || '').trim();\nif (!/^https?:\\/\\//i.test(startUrl)) throw new Error('websiteUrl must start with http:// or https://');\nconst maxPages = Math.min(Number(input.maxPages) || 100, 200);\nconst maxTotalChars = Number(input.maxTotalChars) || 240000;\nconst perPageChars = 6000;\n\nconst parseUrl = (u) => {\n  const m = String(u).match(/^(https?):\\/\\/([^\\/?#]+)([^?#]*)(\\?[^#]*)?/i);\n  if (!m) return null;\n  return { proto: m[1].toLowerCase(), host: m[2].toLowerCase(), path: m[3] || '/', query: m[4] || '' };\n};\nconst hostOf = (u) => { const p = parseUrl(u); if (!p) throw new Error('bad url'); return p.host.replace(/^www\\./, ''); };\nconst resolveUrl = (href, base) => {\n  href = String(href).trim().replace(/&amp;/g, '&');\n  if (!href || /^(#|mailto:|tel:|javascript:|data:|whatsapp:)/i.test(href)) return null;\n  if (/^https?:\\/\\//i.test(href)) return href;\n  const b = parseUrl(base); if (!b) return null;\n  if (href.startsWith('//')) return b.proto + ':' + href;\n  if (href.startsWith('/')) return b.proto + '://' + b.host + href;\n  if (href.startsWith('?')) return b.proto + '://' + b.host + b.path + href;\n  const dir = b.path.replace(/[^\\/]*$/, '');\n  const parts = (dir + href).split('/');\n  const out = [];\n  for (const seg of parts) { if (seg === '..') { if (out.length > 1) out.pop(); } else if (seg !== '.') out.push(seg); }\n  return b.proto + '://' + b.host + out.join('/');\n};\nconst baseHost = hostOf(startUrl);\nconst sp = parseUrl(startUrl);\nif (!sp) throw new Error('websiteUrl is not a valid link');\nconst origin = sp.proto + '://' + sp.host;\nconst SKIP_EXT = /\\.(jpg|jpeg|png|gif|webp|svg|ico|pdf|zip|rar|mp4|mp3|avi|mov|css|js|xml|json|doc|docx|xls|xlsx|ppt|pptx)(\\?.*)?$/i;\nconst BAD_QUERY = /[?&](add-to-cart|add_to_cart|wishlist|compare|login|logout|register|cart|checkout|replytocom|share|print|utm_[a-z]+|fbclid|gclid|orderby|sort|view|lang)=/i;\nconst BAD_PATH = /\\/(cart|checkout|my-account|login|register|wp-admin|wp-login\\.php|feed|privacy|privacy-policy|terms|cookie-policy)(\\/|$)/i;\nconst PRIORITY = /(inventory|vehicle|used|new-|stock|listing|for-sale|forsale|cars?\\b|suv|truck|van\\b|pickup|bus\\b|motor|model|make|brand|detail|buy|search|page=|toyota|honda|nissan|mazda|suzuki|mitsubishi|subaru|isuzu|daihatsu|lexus|bmw|mercedes|audi|volkswagen|hyundai|kia|ford)/i;\nconst DEPRIO = /(blog|news|privacy|terms|cookie|career|faq|gallery|video)/i;\nconst score = (u) => (PRIORITY.test(u) ? 2 : 0) - (DEPRIO.test(u) ? 2 : 0);\n\nconst norm = (u) => {\n  if (!u || !parseUrl(u)) return null;\n  let s = String(u).split('#')[0];\n  if (s.endsWith('/')) s = s.slice(0, -1);\n  return s;\n};\nlet failed = 0;\nconst get = async (url) => {\n  try {\n    const body = await this.helpers.httpRequest({\n      method: 'GET', url, json: false, timeout: 20000,\n      headers: { 'User-Agent': 'Mozilla/5.0 (compatible; OfferResearchBot/1.0)', 'Accept': 'text/html,application/xhtml+xml,application/xml' },\n    });\n    return typeof body === 'string' ? body : JSON.stringify(body);\n  } catch (e) { failed++; return null; }\n};\nconst decode = (s) => s.replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')\n  .replace(/&quot;/g, '\"').replace(/&#39;/g, \"'\").replace(/&#(\\d+);/g, (m, n) => String.fromCharCode(Number(n)));\nconst toText = (html) => decode(\n  html.replace(/<(script|style|noscript|svg|template|nav|footer)[\\s\\S]*?<\\/\\1>/gi, ' ')\n      .replace(/<!--[\\s\\S]*?-->/g, ' ')\n      .replace(/<\\/(p|div|li|tr|h[1-6]|section|article|ul|ol|table)>/gi, '\\n')\n      .replace(/<br\\s*\\/?>/gi, '\\n')\n      .replace(/<[^>]+>/g, ' ')\n).replace(/[ \\t\\f\\r]+/g, ' ').replace(/\\n\\s*\\n+/g, '\\n').trim();\n// vehicle details often hide in structured data and in image alt / link titles\nconst extras = (html) => {\n  const ld = [...html.matchAll(/<script[^>]+type=[\"']application\\/ld\\+json[\"'][^>]*>([\\s\\S]*?)<\\/script>/gi)]\n    .map((m) => m[1].replace(/\\s+/g, ' ').trim()).filter((s) => /vehicle|car|automobile|offer|product/i.test(s)).join('\\n').slice(0, 3000);\n  const titles = [...html.matchAll(/(?:alt|title|aria-label)=[\"']([^\"']{8,120})[\"']/gi)].map((m) => decode(m[1]).trim())\n    .filter((s) => /\\b(19|20)\\d{2}\\b/.test(s));\n  const uniq = [...new Set(titles)].slice(0, 60);\n  return (ld ? '\\nSTRUCTURED DATA: ' + ld : '') + (uniq.length ? '\\nLINK TITLES: ' + uniq.join(' | ') : '');\n};\n\nconst emails = new Set(), phones = new Set(), whatsapp = new Set(), socials = new Set();\nconst harvest = (html) => {\n  for (const m of html.matchAll(/href=[\"']mailto:([^\"'?]+)/gi)) emails.add(m[1].trim().toLowerCase());\n  for (const m of html.matchAll(/[A-Z0-9._%+-]+@[A-Z0-9-]+\\.[A-Z.]{2,}/gi)) { if (!/\\.(png|jpg|jpeg|gif|webp|svg)/i.test(m[0])) emails.add(m[0].toLowerCase().replace(/\\.+$/, '')); }\n  for (const m of html.matchAll(/href=[\"']tel:([^\"']+)/gi)) phones.add(decodeURIComponent(m[1]).trim());\n  for (const m of html.matchAll(/(?:wa\\.me\\/|phone=)(\\+?\\d{7,15})/gi)) whatsapp.add(m[1]);\n  for (const m of html.matchAll(/https?:\\/\\/(?:www\\.)?(?:facebook|instagram|linkedin|youtube|tiktok|x|twitter)\\.com\\/[^\"'\\s<>]+/gi)) socials.add(m[0]);\n};\n\nconst cleanContacts = () => {\n  const JUNK = /(sentry|wixpress|wix\\.com|example\\.|domain\\.com|yourname|your@|name@|user@|test@|noreply|no-reply|\\.(png|jpg|jpeg|gif|webp|svg|css|js)$)/i;\n  const em = [...emails].filter((e) => !JUNK.test(e) && !/^[a-f0-9]{16,}@/.test(e));\n  em.sort((a, b) => (b.endsWith('@' + baseHost) || b.endsWith('.' + baseHost) ? 1 : 0) - (a.endsWith('@' + baseHost) || a.endsWith('.' + baseHost) ? 1 : 0));\n  const ph = []; const keys = new Set();\n  for (const p of [...phones].sort((a, b) => (b.startsWith('+') ? 1 : 0) - (a.startsWith('+') ? 1 : 0))) {\n    const k = p.replace(/\\D/g, '').slice(-10); if (k.length < 7 || keys.has(k)) continue; keys.add(k); ph.push(p);\n  }\n  return { emails: em.slice(0, 5), phones: ph.slice(0, 5), whatsapp: [...whatsapp].slice(0, 5) };\n};\n\nconst seen = new Set();\nconst queue = [];\nconst enqueue = (u) => {\n  const n = norm(u);\n  if (!n || seen.has(n)) return;\n  try { if (hostOf(n) !== baseHost) return; } catch (e) { return; }\n  if (!/^https?:/i.test(n) || SKIP_EXT.test(n) || BAD_QUERY.test(n) || BAD_PATH.test(n)) return;\n  seen.add(n); queue.push(n);\n};\n\nenqueue(startUrl);\nconst sm = await get(origin + '/sitemap.xml');\nif (sm) {\n  let locs = [...sm.matchAll(/<loc>\\s*([^<\\s]+)\\s*<\\/loc>/gi)].map((m) => decode(m[1]));\n  const subMaps = locs.filter((l) => /\\.xml(\\?.*)?$/i.test(l)).slice(0, 5);\n  if (subMaps.length) {\n    locs = locs.filter((l) => !/\\.xml(\\?.*)?$/i.test(l));\n    for (const s of subMaps) {\n      const sub = await get(s);\n      if (sub) locs.push(...[...sub.matchAll(/<loc>\\s*([^<\\s]+)\\s*<\\/loc>/gi)].map((m) => decode(m[1])));\n    }\n  }\n  locs.slice(0, 600).forEach(enqueue);\n}\n\nconst pages = [];\nconst warnings = [];\nlet first = true, totalChars = 0;\nwhile (queue.length && pages.length < maxPages && totalChars < maxTotalChars) {\n  if (!first) queue.sort((a, b) => score(b) - score(a));\n  const batch = queue.splice(0, Math.min(5, maxPages - pages.length));\n  first = false;\n  const results = await Promise.all(batch.map(async (url) => ({ url, html: await get(url) })));\n  for (const { url, html } of results) {\n    if (!html || html.length < 200) continue;\n    harvest(html);\n    const title = ((html.match(/<title[^>]*>([\\s\\S]*?)<\\/title>/i) || [])[1] || '').replace(/\\s+/g, ' ').trim();\n    const text = (toText(html) + extras(html)).slice(0, perPageChars);\n    pages.push({ url, title: decode(title), text });\n    totalChars += text.length;\n    for (const m of html.matchAll(/<a\\s[^>]*href=[\"']([^\"']+)[\"']/gi)) {\n      const abs = resolveUrl(m[1], url); if (abs) enqueue(abs);\n    }\n  }\n}\n\nif (!pages.length || pages[0].text.length < 300) {\n  const md = await get('https://r.jina.ai/' + startUrl);\n  if (md && md.length > 300) {\n    pages.unshift({ url: startUrl, title: 'Rendered homepage (fallback)', text: md.slice(0, perPageChars) });\n    warnings.push('Homepage looked JavaScript-rendered; used a rendering fallback for it.');\n  }\n}\nif (!pages.length) throw new Error('Could not fetch any page from ' + startUrl);\nif (pages.length < 4) warnings.push('Only ' + pages.length + (pages.length === 1 ? ' page' : ' pages') + ' could be read. The inventory may load with JavaScript, so some vehicles can be missing.');\nif (queue.length) warnings.push(queue.length + ' more pages were found but not crawled (limit ' + maxPages + ' pages / ' + maxTotalChars + ' characters).');\nif (failed) warnings.push(failed + ' page requests failed.');\n\nreturn [{ json: {\n  ...input,\n  pagesCrawled: pages.length,\n  urlsCrawled: pages.map((p) => p.url),\n  contacts: cleanContacts(),\n  socials: [...socials].slice(0, 10),\n  warnings,\n  pages,\n} }];"
+      },
+      "id": "645373bd-3de6-4cbc-9fba-faff08989905",
+      "name": "Crawl Website",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1300,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $input.first().json;\nconst CHUNK = 45000, MAX_CHUNKS = 8;\nconst chunks = [];\nlet cur = '';\nfor (const p of d.pages) {\n  const b = ('### PAGE: ' + p.url + '\\n' + (p.title ? 'Title: ' + p.title + '\\n' : '') + p.text + '\\n\\n').slice(0, CHUNK);\n  if (cur && cur.length + b.length > CHUNK) { chunks.push(cur); cur = ''; }\n  cur += b;\n}\nif (cur) chunks.push(cur);\nconst used = chunks.slice(0, MAX_CHUNKS);\nconst dropped = chunks.length - used.length;\nconst mk = (text, i) => `You are extracting a vehicle inventory from text scraped from a car dealer's website.\nDealer: ${d.clientName} (${d.websiteUrl}). Country: ${d.country}. This is part ${i + 1} of ${used.length} of the crawled pages.\n\nExtract EVERY individual vehicle the dealer is offering for sale in the text below (cars, SUVs, vans, pickups, trucks, buses, motorcycles). Each \"### PAGE:\" block is one page. \"STRUCTURED DATA\" and \"LINK TITLES\" lines can hold extra vehicle details.\n\nReturn ONLY valid JSON:\n{\n  \"vehicles\": [{\"make\":\"\",\"model\":\"\",\"year\":null,\"trim_or_grade\":\"\",\"body_type\":\"\",\"fuel\":\"\",\"transmission\":\"\",\"drive\":\"\",\"engine_cc\":null,\"mileage\":\"\",\"color\":\"\",\"condition\":\"new | used | unknown\",\"price_listed\":\"as shown on the site, or empty\",\"stock_no_or_vin\":\"\",\"status\":\"available | sold | reserved | unknown\",\"source_url\":\"\"}],\n  \"brands_or_models_mentioned_without_listing\": [\"\"],\n  \"notes\": \"\"\n}\n\nRules:\n- One object per vehicle unit. If a listing page shows many vehicles, output each one.\n- Use only what the text says. Use \"\" or null when not stated. Never guess or invent a vehicle, year, mileage or price.\n- source_url is the URL of the page block where you found it.\n- Skip menus, ads for other companies, financing text and articles that do not offer a vehicle.\n- Brands or models the dealer says it sells or imports, without an individual listing, go in brands_or_models_mentioned_without_listing.\n\nWEBSITE TEXT:\n${text}`;\nreturn used.map((t, i) => ({ json: { chunkIndex: i + 1, totalChunks: used.length, droppedChunks: dropped, prompt: mk(t, i) } }));"
+      },
+      "id": "6685d470-f2d8-4096-82bf-35fa9e8e14be",
+      "name": "Chunk Pages",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1820,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://generativelanguage.googleapis.com/v1beta/models/' + $('Input').first().json.geminiModel + ':generateContent' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googlePalmApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ contents: [{ parts: [{ text: $json.prompt }] }], generationConfig: { temperature: 0.1, maxOutputTokens: 16384, responseMimeType: 'application/json' } }) }}",
+        "options": {
+          "timeout": 180000,
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 3000
+            }
+          }
+        }
+      },
+      "id": "e9b131ca-475b-4780-9865-06138604b970",
+      "name": "Gemini - Extract Dealer Vehicles",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2080,
+        180
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "googlePalmApi": {
+          "id": "gb6T5RI9lhGcL0W1",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const textOf = (res) => ((((res && res.candidates || [])[0] || {}).content || {}).parts || []).map((p) => p.text || '').join('');\nconst parseJson = (raw) => {\n  raw = String(raw || '').trim().replace(/^```(?:json)?\\s*/i, '').replace(/```\\s*$/, '');\n  try { return JSON.parse(raw); } catch (e) {}\n  const m = raw.match(/\\{[\\s\\S]*\\}/);\n  if (m) { try { return JSON.parse(m[0]); } catch (e) {} }\n  // output cut off: keep everything up to the last complete item and close the brackets\n  const stack = []; let inStr = false, esc = false, best = null;\n  for (let i = 0; i < raw.length; i++) {\n    const c = raw[i];\n    if (inStr) { if (esc) esc = false; else if (c === '\\\\') esc = true; else if (c === '\"') inStr = false; continue; }\n    if (c === '\"') inStr = true;\n    else if (c === '{' || c === '[') stack.push(c);\n    else if (c === '}' || c === ']') { stack.pop(); if (stack.length <= 2) best = { pos: i + 1, stack: stack.slice() }; }\n  }\n  if (best) {\n    const closers = best.stack.reverse().map((c) => (c === '{' ? '}' : ']')).join('');\n    try { return JSON.parse(raw.slice(0, best.pos) + closers); } catch (e) {}\n  }\n  return null;\n};\nconst str = (v) => (v === null || v === undefined ? '' : String(v).trim());\nconst base = $('Crawl Website').first().json;\nconst meta = $('Chunk Pages').first().json;\nconst stock = $('Parse Stock').first().json.stock;\nconst warnings = [...(base.warnings || [])];\nconst raw = [];\nconst mentioned = new Set();\nlet failedChunks = 0;\nfor (const it of $input.all()) {\n  const text = textOf(it.json);\n  const p = text ? parseJson(text) : null;\n  if (!p) { failedChunks++; continue; }\n  if (Array.isArray(p.vehicles)) raw.push(...p.vehicles);\n  if (Array.isArray(p.brands_or_models_mentioned_without_listing)) p.brands_or_models_mentioned_without_listing.forEach((x) => { if (str(x)) mentioned.add(str(x)); });\n}\nif (failedChunks) warnings.push(failedChunks + ' of ' + meta.totalChunks + ' website sections could not be analysed (Gemini error or limit). Run again to retry.');\nif (meta.droppedChunks) warnings.push(meta.droppedChunks + ' website sections were skipped because the site is very large. Raise maxPages / maxTotalChars carefully.');\n\nconst seen = new Set();\nconst vehicles = [];\nfor (const v of raw) {\n  const x = {\n    make: str(v.make), model: str(v.model), year: Number(v.year) || null, trim_or_grade: str(v.trim_or_grade),\n    body_type: str(v.body_type), fuel: str(v.fuel), transmission: str(v.transmission), drive: str(v.drive),\n    mileage: str(v.mileage), color: str(v.color), condition: str(v.condition).toLowerCase() || 'unknown',\n    price_listed: str(v.price_listed), stock_no_or_vin: str(v.stock_no_or_vin), status: str(v.status).toLowerCase() || 'unknown',\n    source_url: str(v.source_url),\n  };\n  if (!x.make && !x.model) continue;\n  const key = x.stock_no_or_vin ? 'id:' + x.stock_no_or_vin.toLowerCase()\n    : [x.make, x.model, x.year, x.mileage, x.color, x.price_listed, x.source_url].join('|').toLowerCase();\n  if (seen.has(key)) continue;\n  seen.add(key); vehicles.push(x);\n}\nconst live = vehicles.filter((v) => v.status !== 'sold');\nconst groups = {};\nfor (const v of live) {\n  const k = (v.make + ' ' + v.model).trim().toLowerCase();\n  const g = groups[k] || (groups[k] = { make: v.make, model: v.model, count: 0, years: [] });\n  g.count++; if (v.year) g.years.push(v.year);\n}\nconst dealerSummary = Object.values(groups).map((g) => ({\n  make: g.make, model: g.model, count: g.count,\n  year_from: g.years.length ? Math.min(...g.years) : null, year_to: g.years.length ? Math.max(...g.years) : null,\n})).sort((a, b) => b.count - a.count);\nif (!vehicles.length) warnings.push('No individual vehicles were found on the dealer website, so the offer is based on general fit only.');\n\nconst { pages, ...rest } = base;\nreturn [{ json: { ...rest, warnings, stock, dealerVehicles: vehicles, dealerSummary, mentionedOnly: [...mentioned] } }];"
+      },
+      "id": "e90bdd24-fb6d-439e-ad7c-62822e401e11",
+      "name": "Merge Vehicles",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2340,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $input.first().json;\nconst pages = $('Crawl Website').first().json.pages || [];\nlet siteText = '';\nfor (const p of pages) {\n  const block = '### ' + p.url + '\\n' + (p.title ? 'Title: ' + p.title + '\\n' : '') + p.text.slice(0, 2500) + '\\n\\n';\n  if ((siteText + block).length > 14000) { siteText += block.slice(0, Math.max(0, 14000 - siteText.length)); break; }\n  siteText += block;\n}\nconst prompt = `You are a B2B sales research analyst. Below is text scraped from a prospect's website (${d.websiteUrl}). Prospect name: ${d.clientName}.\n\nReturn ONLY valid JSON with exactly these keys:\n{\n  \"business_summary\": \"2-3 sentences on what the business does\",\n  \"business_type\": \"dealer | wholesaler | retailer | manufacturer | service | parts | other\",\n  \"what_they_sell\": [{\"item\": \"\", \"brand\": \"\", \"category\": \"\", \"notes\": \"\"}],\n  \"price_range\": {\"currency\": \"\", \"low\": null, \"high\": null, \"tier\": \"budget | mid | premium | unknown\", \"evidence\": \"\"},\n  \"target_customers\": \"\",\n  \"stock_signals\": \"size/variety/freshness of stock\",\n  \"gaps_or_opportunities\": [\"what they seem to lack or could add\"],\n  \"confidence\": \"low | medium | high\"\n}\n\nRules: use only facts found in the text. Use null or \"unknown\" when not stated. Never guess prices.\n\nVEHICLES ALREADY EXTRACTED FROM THEIR WHOLE SITE (${d.dealerVehicles.length} found): ${JSON.stringify(d.dealerSummary.slice(0, 40))}\n\nWEBSITE TEXT:\n${siteText}`;\nreturn [{ json: { ...d, prompt } }];"
+      },
+      "id": "0fb739c1-41c7-4e50-979c-fdc6b59755f9",
+      "name": "Build Analysis Prompt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2600,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://generativelanguage.googleapis.com/v1beta/models/' + $('Input').first().json.geminiModel + ':generateContent' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googlePalmApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ contents: [{ parts: [{ text: $json.prompt }] }], generationConfig: { temperature: 0.2, maxOutputTokens: 4096, responseMimeType: 'application/json' } }) }}",
+        "options": {
+          "timeout": 180000
+        }
+      },
+      "id": "97e828e3-59a7-4860-96ba-fb61bdb93029",
+      "name": "Gemini - Analyze Client",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2860,
+        180
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "googlePalmApi": {
+          "id": "gb6T5RI9lhGcL0W1",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const textOf = (res) => ((((res && res.candidates || [])[0] || {}).content || {}).parts || []).map((p) => p.text || '').join('');\nconst parseJson = (raw) => {\n  raw = String(raw || '').trim().replace(/^```(?:json)?\\s*/i, '').replace(/```\\s*$/, '');\n  try { return JSON.parse(raw); } catch (e) {}\n  const m = raw.match(/\\{[\\s\\S]*\\}/);\n  if (m) { try { return JSON.parse(m[0]); } catch (e) {} }\n  // output cut off: keep everything up to the last complete item and close the brackets\n  const stack = []; let inStr = false, esc = false, best = null;\n  for (let i = 0; i < raw.length; i++) {\n    const c = raw[i];\n    if (inStr) { if (esc) esc = false; else if (c === '\\\\') esc = true; else if (c === '\"') inStr = false; continue; }\n    if (c === '\"') inStr = true;\n    else if (c === '{' || c === '[') stack.push(c);\n    else if (c === '}' || c === ']') { stack.pop(); if (stack.length <= 2) best = { pos: i + 1, stack: stack.slice() }; }\n  }\n  if (best) {\n    const closers = best.stack.reverse().map((c) => (c === '{' ? '}' : ']')).join('');\n    try { return JSON.parse(raw.slice(0, best.pos) + closers); } catch (e) {}\n  }\n  return null;\n};\nconst str = (v) => (v === null || v === undefined ? '' : String(v).trim());\nconst prev = $('Build Analysis Prompt').first().json;\nconst raw = textOf($input.first().json);\nlet analysis = raw ? parseJson(raw) : null;\nconst warnings = [...(prev.warnings || [])];\nif (!analysis) { analysis = { parse_error: true, raw: raw.slice(0, 500) }; warnings.push('The business analysis could not be read from Gemini. Run again to retry.'); }\nconst { prompt, ...rest } = prev;\nreturn [{ json: { ...rest, warnings, analysis } }];"
+      },
+      "id": "a8028a71-966f-48b8-816f-68e505675137",
+      "name": "Parse Analysis",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3120,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $input.first().json;\nconst nz = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');\nconst MAKE = { mercedesbenz: 'mercedes', vw: 'volkswagen', chevy: 'chevrolet' };\nconst mk = (s) => { const k = nz(s); return MAKE[k] || k; };\nconst dealer = d.dealerVehicles.filter((v) => v.status !== 'sold').map((v) => ({ make: mk(v.make), model: nz(v.model) }));\n// brands the dealer is known for, from the business analysis (useful when no individual vehicles were listed)\nconst brands = new Set();\nconst sold = (d.analysis && Array.isArray(d.analysis.what_they_sell)) ? d.analysis.what_they_sell : [];\nfor (const w of sold) String((w && w.brand) || '').split(/[,\\/&]| and /i).forEach((b) => { const k = mk(b); if (k.length >= 3 && k !== 'unknown') brands.add(k); });\n(d.mentionedOnly || []).forEach((m) => nz(m) && brands.add(mk(String(m).split(' ')[0])));\nconst stockMatched = d.stock.map((s) => {\n  const sm = mk(s.make), sd = nz(s.model), label = nz([s.make, s.model].join(' '));\n  let sameModel = 0, sameBrand = 0;\n  for (const v of dealer) {\n    if (!(sm ? v.make === sm : (v.make && label.includes(v.make)))) continue;\n    sameBrand++;\n    if (sd && v.model && (v.model === sd || (v.model.length >= 3 && sd.includes(v.model)) || (sd.length >= 3 && v.model.includes(sd)))) sameModel++;\n  }\n  const brandKnown = sm ? brands.has(sm) : [...brands].some((b) => label.includes(b));\n  let match;\n  if (sameModel) match = 'same_model';\n  else if (sameBrand || brandKnown) match = 'same_brand';\n  else match = dealer.length || brands.size ? 'new_to_dealer' : 'unknown';\n  return { ...s, match, dealer_has_same_model: sameModel, dealer_has_same_brand: sameBrand };\n});\nreturn [{ json: { ...d, stock: stockMatched } }];"
+      },
+      "id": "8f44927f-a931-42ae-a345-3766072b4632",
+      "name": "Match Stock",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3640,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $input.first().json;\nconst stockForPrompt = d.stock.map((s) => ({ id: s.id, year: s.year, make: s.make, model: s.model, grade: s.grade_or_trim, fuel: s.fuel, transmission: s.transmission, drive: s.drive, qty: s.qty, match: s.match }));\nconst a = d.analysis || {};\nconst prompt = `You are a senior export sales manager at ${d.ourCompany}. We have ready vehicle stock for ${d.country}. Decide which of our stock units to offer to the dealer \"${d.clientName}\" (${d.websiteUrl}).\n\nDEALER PROFILE (from their website):\n- Summary: ${a.business_summary || 'unknown'}\n- Business type: ${a.business_type || 'unknown'}\n- What they sell: ${JSON.stringify(a.what_they_sell || [])}\n- Target customers: ${a.target_customers || 'unknown'}\n- Vehicles found on their site (${d.dealerVehicles.length}): ${JSON.stringify(d.dealerSummary.slice(0, 60))}\n- Brands/models mentioned without a listing: ${JSON.stringify((d.mentionedOnly || []).slice(0, 30))}\n\nOUR READY STOCK (each has an id and a \"match\" hint comparing it with what the dealer sells):\n${JSON.stringify(stockForPrompt)}\n\nRules:\n- Recommend only items from OUR READY STOCK, by stock_id. Never invent vehicles, years or quantities. qty_suggested cannot exceed the stock qty.\n- Order the list best fit first. Prefer \"same_model\", then \"same_brand\", then \"new_to_dealer\" only if it clearly suits their customers. Pick up to 10, fewer if fewer fit.\n- If the dealer mainly sells parts or services and has no vehicle listings, say so honestly in fit_assessment and recommend only units that match their main brand.\n- Never mention any price, cost, discount, total or currency anywhere. The sender adds prices later.\n- Do not claim anything we cannot know from the stock list: no inspections, quality checks, warranties, certifications, delivery times or shipping services. Keep objection answers short, neutral and factual.\n- If nothing fits, explain in fit_assessment and leave recommended empty.\n\nReturn ONLY valid JSON with exactly these keys:\n{\n  \"fit_assessment\": \"why we are or are not a good fit, 2-3 sentences\",\n  \"recommended\": [{\"stock_id\": \"S1\", \"qty_suggested\": 1, \"why_it_fits\": \"one short sentence\"}],\n  \"offer_summary\": \"the offer in 2 short sentences, no prices\",\n  \"objection_handling\": [\"short answers to 2 likely objections, no prices\"],\n  \"next_steps\": [\"2-3 short steps\"]\n}`;\nreturn [{ json: { ...d, prompt } }];"
+      },
+      "id": "8761e9f0-b0c8-42cb-b532-0ea222cbb1f0",
+      "name": "Build Offer Prompt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3900,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://generativelanguage.googleapis.com/v1beta/models/' + $('Input').first().json.geminiModel + ':generateContent' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googlePalmApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ contents: [{ parts: [{ text: $json.prompt }] }], generationConfig: { temperature: 0.3, maxOutputTokens: 4096, responseMimeType: 'application/json' } }) }}",
+        "options": {
+          "timeout": 180000
+        }
+      },
+      "id": "671bdf2c-1e81-4f62-b5d3-8c6a4b69a445",
+      "name": "Gemini - Create Offer",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4160,
+        180
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "googlePalmApi": {
+          "id": "gb6T5RI9lhGcL0W1",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const textOf = (res) => ((((res && res.candidates || [])[0] || {}).content || {}).parts || []).map((p) => p.text || '').join('');\nconst parseJson = (raw) => {\n  raw = String(raw || '').trim().replace(/^```(?:json)?\\s*/i, '').replace(/```\\s*$/, '');\n  try { return JSON.parse(raw); } catch (e) {}\n  const m = raw.match(/\\{[\\s\\S]*\\}/);\n  if (m) { try { return JSON.parse(m[0]); } catch (e) {} }\n  // output cut off: keep everything up to the last complete item and close the brackets\n  const stack = []; let inStr = false, esc = false, best = null;\n  for (let i = 0; i < raw.length; i++) {\n    const c = raw[i];\n    if (inStr) { if (esc) esc = false; else if (c === '\\\\') esc = true; else if (c === '\"') inStr = false; continue; }\n    if (c === '\"') inStr = true;\n    else if (c === '{' || c === '[') stack.push(c);\n    else if (c === '}' || c === ']') { stack.pop(); if (stack.length <= 2) best = { pos: i + 1, stack: stack.slice() }; }\n  }\n  if (best) {\n    const closers = best.stack.reverse().map((c) => (c === '{' ? '}' : ']')).join('');\n    try { return JSON.parse(raw.slice(0, best.pos) + closers); } catch (e) {}\n  }\n  return null;\n};\nconst str = (v) => (v === null || v === undefined ? '' : String(v).trim());\nconst prev = $('Build Offer Prompt').first().json;\nconst raw = textOf($input.first().json);\nif (!raw) throw new Error('Gemini returned no text for the offer. Response: ' + JSON.stringify($input.first().json).slice(0, 500));\nconst p = parseJson(raw);\nif (!p) throw new Error('Could not read the offer JSON from Gemini: ' + raw.slice(0, 300));\nconst byId = Object.fromEntries(prev.stock.map((s) => [s.id, s]));\nconst warnings = [...(prev.warnings || [])];\nconst label = (s) => [s.year, s.make, s.model].filter(Boolean).join(' ');\nconst items = [];\nfor (const r of (Array.isArray(p.recommended) ? p.recommended : [])) {\n  const s = byId[str(r.stock_id)];\n  if (!s) { warnings.push('Gemini suggested a vehicle that is not in your stock (' + str(r.stock_id) + '); it was removed.'); continue; }\n  if (items.some((x) => x.stock_id === s.id)) continue;\n  const q = Math.min(s.qty, Math.max(1, Number(r.qty_suggested) || 1));\n  items.push({ inventory_item: label(s), stock_id: s.id, qty_suggested: q, year: s.year, make: s.make, model: s.model, grade: s.grade_or_trim, fuel: s.fuel, transmission: s.transmission, color: s.color, qty_in_stock: s.qty, matches_dealer: s.match, why_it_fits: str(r.why_it_fits) });\n}\n// Messages are built from a fixed short template so they stay brief and never contain prices.\nconst PH = '[ADD PRICE]';\nconst names = [...new Set(items.map((i) => i.inventory_item))];\nlet whatsapp = '', emailSubject = '', emailBody = '';\nif (names.length) {\n  const top = names.slice(0, 4), more = names.length - top.length;\n  whatsapp = `Hello, this is ${prev.ourCompany}. We have these vehicles in stock for ${prev.country}: ${top.join(', ')}${more > 0 ? ' and ' + more + ' more' : ''}.\\n\\n${PH}\\n\\nLet us know if you are interested and we will share the details.`;\n  emailSubject = `Vehicles in stock for ${prev.country}`;\n  emailBody = `Hello,\\n\\nThis is ${prev.ourCompany}. We currently have the following vehicles in stock for ${prev.country}:\\n\\n` +\n    items.slice(0, 8).map((i) => `- ${i.inventory_item} (qty ${i.qty_suggested})`).join('\\n') +\n    `\\n\\n${PH}\\n\\nIf you are interested, please let us know and we will share the full details.\\n\\nBest regards,\\n${prev.ourCompany}`;\n}\nconst priceLike = /(\\$|us\\$|j\\$|usd|jmd|\u20ac|\u00a3|\\bprices?\\b|\\bcosts?\\b|\\bdiscounts?\\b|\\btotal\\b)/i;\nconst loose = [p.offer_summary, ...(Array.isArray(p.objection_handling) ? p.objection_handling : []), ...(Array.isArray(p.next_steps) ? p.next_steps : []), p.fit_assessment].map(str).join(' ');\nif (priceLike.test(loose)) warnings.push('The offer summary or notes may mention a price or cost. Check before using.');\nconst arr = (v) => (Array.isArray(v) ? v.map(str).filter(Boolean) : []);\nconst { prompt, ...rest } = prev;\nreturn [{ json: { ...rest, warnings, offer: {\n  fit_assessment: str(p.fit_assessment), recommended_items: items, offer_summary: str(p.offer_summary),\n  whatsapp_message: whatsapp, email_subject: emailSubject, email_body: emailBody,\n  objection_handling: arr(p.objection_handling), next_steps: arr(p.next_steps),\n} } }];"
+      },
+      "id": "85c4d32e-9006-4abd-b790-bfbd6aefbfb4",
+      "name": "Parse Offer",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4420,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $input.first().json;\nreturn [{ json: {\n  runId: d.runId,\n  savedAt: new Date().toISOString(),\n  client: d.clientName,\n  website: d.websiteUrl,\n  pagesCrawled: d.pagesCrawled,\n  contacts: d.contacts,\n  socials: d.socials,\n  warnings: d.warnings,\n  analysis: d.analysis,\n  offer: d.offer,\n  country: d.country,\n  dealer_vehicles_found: d.dealerVehicles.length,\n  dealer_summary: d.dealerSummary,\n  dealer_vehicles: d.dealerVehicles,\n  brands_mentioned_without_listing: d.mentionedOnly,\n  our_stock_count: d.stock.length,\n} }];"
+      },
+      "id": "d066ab3d-9829-4b6c-b5d5-32f53b55080f",
+      "name": "Format Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4680,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "website-data-run",
+        "responseMode": "lastNode",
+        "responseData": "firstEntryJson",
+        "options": {}
+      },
+      "id": "fc1c4ea6-2bdd-4054-b290-26033d6a8064",
+      "name": "Run Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        60
+      ],
+      "webhookId": "fc6f49e2-69ae-45cf-88ab-9a9f62e9b093"
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $('Input').first().json;\nconst j = $input.first().json;\nconst failed = (j.warnings || []).find((w) => /requests? failed/i.test(w));\nconst detail = (j.pagesCrawled || 0) + ((j.pagesCrawled || 0) === 1 ? ' page read' : ' pages read') + (failed ? ', ' + failed.replace(/\\.$/, '') : '');\nif (d.callbackUrl) {\n  try { await this.helpers.httpRequest({ method: 'POST', url: d.callbackUrl, json: true, timeout: 8000, body: { step: 'crawl', detail } }); } catch (e) { /* progress is best effort */ }\n}\nreturn $input.all();"
+      },
+      "id": "18b170ca-c18b-453b-a17e-48e8832e0929",
+      "name": "Report Crawl",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1560,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $('Input').first().json;\nconst j = $input.first().json;\nconst a = j.analysis || {};\nconst detail = (a.business_type ? String(a.business_type).charAt(0).toUpperCase() + String(a.business_type).slice(1) + ', ' : '') + 'confidence ' + (a.confidence || 'unknown') + ', ' + (j.dealerVehicles || []).length + ' vehicles found';\nif (d.callbackUrl) {\n  try { await this.helpers.httpRequest({ method: 'POST', url: d.callbackUrl, json: true, timeout: 8000, body: { step: 'analyse', detail } }); } catch (e) { /* progress is best effort */ }\n}\nreturn $input.all();"
+      },
+      "id": "e09cf2b5-855a-440e-8890-d5ba450be883",
+      "name": "Report Analysis",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3380,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $('Input').first().json;\nconst j = $input.first().json;\nconst detail = (((j.offer || {}).recommended_items) || []).length + ' of ' + (j.our_stock_count || 0) + ' units recommended';\nif (d.callbackUrl) {\n  try { await this.helpers.httpRequest({ method: 'POST', url: d.callbackUrl, json: true, timeout: 8000, body: { step: 'match', detail } }); } catch (e) { /* progress is best effort */ }\n}\nreturn $input.all();"
+      },
+      "id": "1ae264ea-7b9c-410f-909c-844d112994a5",
+      "name": "Report Match",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4940,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $('Input').first().json.saveToSheet }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "e99558c2-11b1-4831-8515-30278042b312",
+      "name": "Save to Sheet?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        5200,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $('Format Result').first().json;\nconst CELL = 45000, CELLS = 4, LIMIT = CELL * CELLS;\nconst r = { ...d };\nlet json = JSON.stringify(r);\nlet shortened = false;\nwhile (json.length > LIMIT && Array.isArray(r.dealer_vehicles) && r.dealer_vehicles.length > 10) {\n  r.dealer_vehicles = r.dealer_vehicles.slice(0, Math.floor(r.dealer_vehicles.length * 0.8));\n  shortened = true; json = JSON.stringify(r);\n}\nif (shortened) { r.warnings = [...(r.warnings || []), 'The vehicle list was shortened so the result fits in one Google Sheet row.']; json = JSON.stringify(r); }\nif (json.length > LIMIT) throw new Error('This result is too large to save in one Google Sheet row.');\nconst part = (i) => json.slice(i * CELL, (i + 1) * CELL);\nconst c = r.contacts || {};\nconst a = r.analysis || {};\nreturn [{ json: {\n  runId: r.runId, savedAt: r.savedAt, client: r.client, website: r.website, country: r.country,\n  businessType: a.business_type || '', confidence: a.confidence || '',\n  pagesCrawled: r.pagesCrawled || 0, vehiclesFound: r.dealer_vehicles_found || 0,\n  offerItems: ((r.offer || {}).recommended_items || []).length,\n  emails: (c.emails || []).join(', '), phones: (c.phones || []).join(', '),\n  result_1: part(0), result_2: part(1), result_3: part(2), result_4: part(3),\n} }];"
+      },
+      "id": "3958ba0e-de58-4fed-a134-6595e9b07a72",
+      "name": "Prepare Sheet Row",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5460,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "sheet",
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "",
+          "mode": "list"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "id": "ef9eba40-f324-4634-be3c-2679cadce4fb",
+      "name": "Append Result Row",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        5720,
+        60
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $('Input').first().json;\nconst detail = d.saveToSheet ? 'Row added to the Google Sheet \"Website data\"' : 'Kept in the dashboard only';\nif (d.callbackUrl) {\n  try { await this.helpers.httpRequest({ method: 'POST', url: d.callbackUrl, json: true, timeout: 8000, body: { step: 'save', detail } }); } catch (e) { /* progress is best effort */ }\n}\nreturn $input.all();"
+      },
+      "id": "9fbd7927-4d42-46b5-9677-346ea25407bb",
+      "name": "Report Save",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5980,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: $('Format Result').first().json }];"
+      },
+      "id": "77b902a3-918e-443f-9e55-923ebe230fad",
+      "name": "Respond With Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        6240,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "website-data-results",
+        "responseMode": "lastNode",
+        "responseData": "firstEntryJson",
+        "options": {}
+      },
+      "id": "07c903a9-d802-44b9-91d3-4cb8c8340107",
+      "name": "Results Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        620
+      ],
+      "webhookId": "3203699f-3f19-467e-a09b-87e89ea4a5bf"
+    },
+    {
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "value": "",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "",
+          "mode": "list"
+        },
+        "options": {}
+      },
+      "id": "e2ab42b7-ab46-47bc-aa81-bd6f92d9f22b",
+      "name": "Read Results Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        260,
+        620
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const out = [];\nfor (const it of $input.all()) {\n  const r = it.json || {};\n  const raw = [r.result_1, r.result_2, r.result_3, r.result_4].map((x) => (x === undefined || x === null ? '' : String(x))).join('');\n  if (!raw.trim()) continue;\n  try {\n    const o = JSON.parse(raw);\n    o.runId = o.runId || r.runId;\n    o.savedAt = o.savedAt || r.savedAt;\n    out.push(o);\n  } catch (e) { /* skip a row that is not valid JSON */ }\n}\nreturn [{ json: { results: out } }];"
+      },
+      "id": "d58aedcc-ca7c-4ba1-a1d0-7652c5e65e60",
+      "name": "Build Results List",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        620
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Run Webhook": {
+      "main": [
+        [
+          {
+            "node": "Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manual Test": {
+      "main": [
+        [
+          {
+            "node": "Test Link",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Test Link": {
+      "main": [
+        [
+          {
+            "node": "Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Input": {
+      "main": [
+        [
+          {
+            "node": "Read Our Stock Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Our Stock Sheet": {
+      "main": [
+        [
+          {
+            "node": "Parse Stock",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Stock": {
+      "main": [
+        [
+          {
+            "node": "Crawl Website",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Crawl Website": {
+      "main": [
+        [
+          {
+            "node": "Report Crawl",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Report Crawl": {
+      "main": [
+        [
+          {
+            "node": "Chunk Pages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chunk Pages": {
+      "main": [
+        [
+          {
+            "node": "Gemini - Extract Dealer Vehicles",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini - Extract Dealer Vehicles": {
+      "main": [
+        [
+          {
+            "node": "Merge Vehicles",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge Vehicles": {
+      "main": [
+        [
+          {
+            "node": "Build Analysis Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Analysis Prompt": {
+      "main": [
+        [
+          {
+            "node": "Gemini - Analyze Client",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini - Analyze Client": {
+      "main": [
+        [
+          {
+            "node": "Parse Analysis",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Analysis": {
+      "main": [
+        [
+          {
+            "node": "Report Analysis",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Report Analysis": {
+      "main": [
+        [
+          {
+            "node": "Match Stock",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Match Stock": {
+      "main": [
+        [
+          {
+            "node": "Build Offer Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Offer Prompt": {
+      "main": [
+        [
+          {
+            "node": "Gemini - Create Offer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini - Create Offer": {
+      "main": [
+        [
+          {
+            "node": "Parse Offer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Offer": {
+      "main": [
+        [
+          {
+            "node": "Format Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Result": {
+      "main": [
+        [
+          {
+            "node": "Report Match",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Report Match": {
+      "main": [
+        [
+          {
+            "node": "Save to Sheet?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Sheet Row": {
+      "main": [
+        [
+          {
+            "node": "Append Result Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append Result Row": {
+      "main": [
+        [
+          {
+            "node": "Report Save",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Report Save": {
+      "main": [
+        [
+          {
+            "node": "Respond With Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Results Webhook": {
+      "main": [
+        [
+          {
+            "node": "Read Results Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Results Sheet": {
+      "main": [
+        [
+          {
+            "node": "Build Results List",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save to Sheet?": {
+      "main": [
+        [
+          {
+            "node": "Prepare Sheet Row",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Report Save",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": []
+}
