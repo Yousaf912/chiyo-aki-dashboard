@@ -17,4 +17,11 @@ export const api = {
   startRun: (body) => call('/api/runs', { method: 'POST', body: JSON.stringify(body) }),
   results: (refresh) => call('/api/results' + (refresh ? '?refresh=1' : '')),
   result: (id) => call('/api/results/' + encodeURIComponent(id)),
+  settings: () => call('/api/settings'),
+  saveSettings: (body) => call('/api/settings', { method: 'POST', body: JSON.stringify(body) }),
+  regions: (country) => call('/api/regions', { method: 'POST', body: JSON.stringify({ country }) }),
+  findRuns: () => call('/api/find-runs'),
+  startFind: (body) => call('/api/find-runs', { method: 'POST', body: JSON.stringify(body) }),
+  customers: (refresh) => call('/api/customers' + (refresh ? '?refresh=1' : '')),
+  customer: (id) => call('/api/customers/' + encodeURIComponent(id)),
 };

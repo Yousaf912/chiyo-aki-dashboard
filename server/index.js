@@ -6,9 +6,13 @@ const { Store } = require('./store');
 const { Runs } = require('./runs');
 const { summarize } = require('./summary');
 const { request } = require('./http-client');
+const { Settings } = require('./settings');
+const { Find, domainOf } = require('./find');
 
 const store = new Store(config.dataDir);
 const runs = new Runs(store);
+const settings = new Settings(config.dataDir);
+const find = new Find(store, settings);
 
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
@@ -66,7 +70,7 @@ async function api(req, res, url) {
       if (runs.lastSheet.ok === null) await runs.results(false);
       sheets = runs.lastSheet.ok ? { ok: true, detail: 'Connected' } : { ok: false, detail: runs.lastSheet.error || 'Not connected' };
     }
-    return send(res, 200, { n8n, sheets, demo: config.demo, sheetUrl: config.sheetUrl });
+    return send(res, 200, { n8n, sheets, demo: config.demo, sheetUrl: config.sheetUrl, customersSheetUrl: config.customersSheetUrl, serperKeySet: config.demo || !!settings.serperKey() });
   }
 
   if (p === '/api/runs' && m === 'GET') return send(res, 200, { runs: runs.list(), active: !!runs.active() });
@@ -105,6 +109,75 @@ async function api(req, res, url) {
     const id = decodeURIComponent(mm[1]);
     const r = out.rows.find((x) => x.runId === id);
     return r ? send(res, 200, { result: r }) : send(res, 404, { error: 'Result not found. Press "Refresh from Sheet" on the Results page.' });
+  }
+
+
+  // ---- settings (keys)
+  if (p === '/api/settings' && m === 'GET') return send(res, 200, settings.publicView());
+  if (p === '/api/settings' && m === 'POST') {
+    const body = await readBody(req).catch((e) => ({ __error: e.message }));
+    if (body.__error) return send(res, 400, { error: body.__error });
+    settings.update(body);
+    return send(res, 200, settings.publicView());
+  }
+
+  // ---- find customers
+  if (p === '/api/regions' && m === 'POST') {
+    const body = await readBody(req).catch((e) => ({ __error: e.message }));
+    const country = String(body.country || '').trim().slice(0, 60);
+    if (body.__error || !country) return send(res, 400, { error: 'Enter a country first.' });
+    try { return send(res, 200, { country, regions: await find.regions(country) }); }
+    catch (e) { return send(res, 502, { error: e.message }); }
+  }
+
+  if (p === '/api/find-runs' && m === 'GET') return send(res, 200, { runs: find.list(), active: !!find.active() });
+  if (p === '/api/find-runs' && m === 'POST') {
+    const body = await readBody(req).catch((e) => ({ __error: e.message }));
+    if (body.__error) return send(res, 400, { error: body.__error });
+    const lines = (v) => (Array.isArray(v) ? v : String(v || '').split(/[\n,]+/)).map((x) => String(x).trim()).filter(Boolean);
+    const country = String(body.country || '').trim().slice(0, 60);
+    const regions = [...new Set(lines(body.regions))].slice(0, 150);
+    const queries = lines(body.queries).slice(0, 40);
+    const myDealers = [...new Set(lines(body.myDealers))].slice(0, 1000);
+    const max = Math.min(500, Math.max(1, Math.round(Number(body.max)) || 60));
+    const mode = body.mode === 'my_list' ? 'my_list' : 'find_new';
+    if (!country) return send(res, 400, { error: 'Enter a country.' });
+    if (!regions.length) return send(res, 400, { error: 'Select at least one region or city.' });
+    if (mode === 'my_list' && !myDealers.length) return send(res, 400, { error: 'Paste your dealer names first, or switch to "Find new customers".' });
+    if (!config.demo && !settings.serperKey()) return send(res, 400, { error: 'Add your Serper key in Settings first.' });
+    if (find.active()) return send(res, 409, { error: 'A search is already running. Wait for it to finish.' });
+    return send(res, 202, { run: find.start({ country, regions, queries, myDealers, max, mode }) });
+  }
+  let fm = p.match(/^\/api\/find-runs\/([\w-]+)\/progress$/);
+  if (fm && m === 'POST') {
+    const body = await readBody(req).catch(() => ({}));
+    const ok = find.progress(fm[1], url.searchParams.get('token') || '', body);
+    res.writeHead(ok ? 204 : 403); return res.end();
+  }
+
+  // domain -> website-data result id, so the customer list can show "website data collected"
+  const checkedMap = async () => {
+    const map = new Map();
+    try {
+      const out = await runs.results(false);
+      for (const r of out.rows) { const d = domainOf(r.website); if (d && !map.has(d)) map.set(d, r.runId); }
+    } catch { /* optional */ }
+    return map;
+  };
+  if (p === '/api/customers' && m === 'GET') {
+    const out = await find.customers(url.searchParams.get('refresh') === '1');
+    const map = await checkedMap();
+    const list = out.rows.map((c) => ({ ...c, websiteResultId: map.get(domainOf(c.website)) || null }));
+    return send(res, 200, { customers: list, sheet: { ok: out.ok, error: out.error }, customersSheetUrl: config.customersSheetUrl });
+  }
+  mm = p.match(/^\/api\/customers\/([^/]+)$/);
+  if (mm && m === 'GET') {
+    const out = await find.customers(false);
+    const id = decodeURIComponent(mm[1]);
+    const c = out.rows.find((x) => x.id === id);
+    if (!c) return send(res, 404, { error: 'Customer not found. Press "Refresh from Sheet" on the All customers page.' });
+    const map = await checkedMap();
+    return send(res, 200, { customer: { ...c, websiteResultId: map.get(domainOf(c.website)) || null } });
   }
 
   return send(res, 404, { error: 'Not found' });

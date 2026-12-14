@@ -2,7 +2,7 @@
 
 A local dashboard for the "Website data" workflow. Click **Run workflow**, n8n reads the dealer website, matches your stock, saves the result to Google Sheets, and the dashboard shows it.
 
-Only the **Website data** menu is built (Run workflow, Results, dealer detail tabs). Other menus show "Coming soon".
+The dashboard includes the **Website data** and **Find customers** workflows, saved results, customer lists, and settings.
 
 ## 1. Set up n8n (once)
 1. In n8n: **Import from file** -> `n8n/website-data-workflow.json`.
@@ -31,3 +31,26 @@ If n8n is not on the same PC, change `N8N_BASE_URL` in `.env`. Try the screens w
 - Each result is stored in one sheet row (split over `result_1..4`). Very large vehicle lists are shortened, with a warning.
 - The dashboard keeps run history in `./data`.
 "# chiyo-aki-dashboard" 
+
+
+## Find customers menu
+
+Two screens: **Find customers** (search a country) and **All customers** (the saved list, with one page per customer and a "Find website data" button that opens the Website data form already filled in).
+
+### Set up (once)
+1. In n8n: **Import from file** -> `n8n/find-customers-workflow.json`. It contains 3 webhooks: `find-regions`, `find-customers-run`, `customers-list`.
+2. The 3 Google Sheets nodes are filled with your "Jamaica Dealers" sheet. Check they point to the right sheet and credential.
+3. In row 1 of that sheet, add 3 columns after `status`: `country`, `found_at`, `run_id`.
+4. Switch the workflow **Active**.
+5. In the dashboard open **Settings** and paste your Serper key. It is stored only in `./data/settings.json` on this computer.
+
+The `.env` paths must match those webhook paths. Production paths (`/webhook/...`) work while the workflow is active. Test paths (`/webhook-test/...`) work only after clicking **Execute workflow** for that webhook in n8n, and only for one request per listen. The run path in the supplied workflow is `find-customers-run` (without a trailing `m`).
+
+### How a search works
+- Type a country and press **Find regions**. Gemini lists its cities and regions. Tick the ones you want, or add your own.
+- Search queries are optional. If empty, Gemini writes them for your business.
+- **Find new customers** skips your dealers (if you pasted names) and everything already in the sheet. **Only my dealers** looks up contacts for the names you paste.
+- Finding contacts takes about 10 to 20 seconds per customer, so 60 customers takes roughly 15 minutes.
+
+### Security note
+Never paste a key into an n8n Code node or share it in a chat. If a key was shared anywhere, create a new one at serper.dev and paste the new one in Settings.

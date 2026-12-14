@@ -4,13 +4,16 @@ import RunPage from './pages/RunPage.jsx';
 import ResultsPage from './pages/ResultsPage.jsx';
 import DealerPage from './pages/DealerPage.jsx';
 import ComingSoon from './pages/ComingSoon.jsx';
+import FindPage from './pages/FindPage.jsx';
+import CustomersPage from './pages/CustomersPage.jsx';
+import CustomerPage from './pages/CustomerPage.jsx';
+import SettingsPage from './pages/SettingsPage.jsx';
 import { useRoute } from './lib/router.js';
 import { api } from './lib/api.js';
 import { IconMenu, IconMoon, IconSun } from './components/Icons.jsx';
 
 const SOON = {
   '/dashboard': 'Dashboard',
-  '/find-customers': 'Find customers',
   '/facebook-reposts': 'Facebook reposts',
   '/whatsapp-sales-ai': 'WhatsApp sales AI',
   '/add-workflow': 'Add workflow',
@@ -54,6 +57,10 @@ export default function App() {
   if (a === 'website-data' && b === 'results' && c) page = <DealerPage key={c} id={c} tab={d || 'overview'} />;
   else if (a === 'website-data' && b === 'results') page = <ResultsPage sheetUrl={status && status.sheetUrl} />;
   else if (a === 'website-data') page = <RunPage route={route} />;
+  else if (a === 'find-customers' && b === 'all' && c) page = <CustomerPage key={c} id={c} />;
+  else if (a === 'find-customers' && b === 'all') page = <CustomersPage customersSheetUrl={status && status.customersSheetUrl} />;
+  else if (a === 'find-customers') page = <FindPage serperKeySet={!status || status.serperKeySet !== false} />;
+  else if (a === 'settings') page = <SettingsPage />;
   else if (SOON[route.path]) page = <ComingSoon title={SOON[route.path]} />;
   else page = <RunPage route={route} />;
 
@@ -75,9 +82,12 @@ export default function App() {
           </button>
           <div className="topbar-breadcrumbs" aria-label="Breadcrumb">
             <span>Workflows</span><span className="breadcrumb-separator">›</span>
-            <span>{route.parts[0] === 'website-data' ? 'Website data' : 'Dashboard'}</span>
-            {route.parts[0] === 'website-data' && route.parts[1] === 'results' && (
+            <span>{a === 'website-data' ? 'Website data' : a === 'find-customers' ? 'Find customers' : a === 'settings' ? 'Settings' : 'Dashboard'}</span>
+            {a === 'website-data' && b === 'results' && (
               <><span className="breadcrumb-separator">›</span><span>Results</span></>
+            )}
+            {a === 'find-customers' && (
+              <><span className="breadcrumb-separator">›</span><span>{b === 'all' ? 'All customers' : 'Find customers'}</span></>
             )}
           </div>
           <div className="topbar-actions">

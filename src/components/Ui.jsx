@@ -44,3 +44,19 @@ export function CopyButton({ text, label = 'Copy', className = 'btn btn-secondar
 export function Loading({ children = 'Loading...' }) {
   return <div className="loading"><Spinner /> <span style={{ marginLeft: 8 }}>{children}</span></div>;
 }
+
+export function StepList({ steps }) {
+  return (
+    <div className="steps">
+      {steps.map((s, i) => (
+        <div key={s.key} className={'step ' + s.state}>
+          <span className={'step-num ' + s.state}>{s.state === 'running' ? <Spinner /> : i + 1}</span>
+          <div className="step-text">
+            <span className="step-title">{s.title}</span>
+            <span className="step-detail">{s.detail || (s.state === 'running' ? 'Working...' : s.state === 'pending' ? 'Waiting' : s.state === 'failed' ? 'Stopped here' : '')}</span>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}

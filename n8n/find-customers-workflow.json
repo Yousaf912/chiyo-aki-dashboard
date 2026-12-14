@@ -1,0 +1,1024 @@
+{
+  "name": "Find customers - dashboard workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "find-regions",
+        "responseMode": "lastNode",
+        "responseData": "firstEntryJson",
+        "options": {}
+      },
+      "id": "e33d21bb-1dc9-4bc9-9e30-b43649297da2",
+      "name": "Regions Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "33a6632d-1630-434f-bb85-c3454a2c56b1"
+    },
+    {
+      "parameters": {
+        "jsCode": "const country = String(($input.first().json.body || {}).country || '').trim();\nif (!country) throw new Error('No country was sent.');\nconst prompt = `List the main cities, towns and regions of ${country} where car dealers, used-vehicle importers and dealerships operate. Order them from the biggest business areas to the smallest. Include the capital and every large city. Use the names people type into Google Maps, in English. Maximum 40 places. No duplicates. Return only JSON: {\"regions\": [\"Place 1\", \"Place 2\"]}`;\nreturn [{ json: { prompt, country } }];"
+      },
+      "id": "c3772106-049a-4c11-9048-29c84a192e52",
+      "name": "Build Regions Prompt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googlePalmApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ contents: [{ parts: [{ text: $json.prompt }] }], generationConfig: { temperature: 0.2, maxOutputTokens: 2048, responseMimeType: 'application/json' } }) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "732a28e5-e3eb-45d6-a72d-ac5b58fb8056",
+      "name": "Gemini - Regions",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        520,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000,
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "gb6T5RI9lhGcL0W1",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "let regions = [];\ntry {\n  const res = $input.first().json || {};\n  const raw = ((((res.candidates || [])[0] || {}).content || {}).parts || []).map((p) => p.text || '').join('').trim().replace(/^```(?:json)?\\s*/i, '').replace(/```\\s*$/, '');\n  let j; try { j = JSON.parse(raw); } catch (e) { const m = raw.match(/\\{[\\s\\S]*\\}/); j = m ? JSON.parse(m[0]) : {}; }\n  regions = (Array.isArray(j) ? j : j.regions || []).map((x) => String(x).trim()).filter(Boolean);\n} catch (e) { /* returns an empty list; the dashboard shows a message */ }\nreturn [{ json: { regions: [...new Set(regions)].slice(0, 60) } }];"
+      },
+      "id": "658b2c19-98b9-439c-957b-bd26a9b9523b",
+      "name": "Parse Regions",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        780,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "find-customers-run",
+        "responseMode": "lastNode",
+        "responseData": "firstEntryJson",
+        "options": {}
+      },
+      "id": "e6cee70e-501c-4592-aa2f-10a234f14bae",
+      "name": "Run Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        300
+      ],
+      "webhookId": "db62edfa-2f30-4391-9a76-647f4989be93"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Reads everything the dashboard sent (keys, country, regions, queries, mode)\nconst b = $input.first().json.body || {};\nconst clean = (v) => (Array.isArray(v) ? v : String(v || '').split(/[\\n,]+/)).map((x) => String(x).trim()).filter(Boolean);\nconst GL = { jamaica: 'jm', 'united states': 'us', usa: 'us', 'united kingdom': 'gb', uk: 'gb', canada: 'ca', australia: 'au', 'new zealand': 'nz', ireland: 'ie',\n  'trinidad and tobago': 'tt', barbados: 'bb', bahamas: 'bs', guyana: 'gy', 'south africa': 'za', nigeria: 'ng', ghana: 'gh', kenya: 'ke', tanzania: 'tz', uganda: 'ug',\n  zambia: 'zm', zimbabwe: 'zw', malawi: 'mw', mozambique: 'mz', pakistan: 'pk', india: 'in', bangladesh: 'bd', 'sri lanka': 'lk', 'united arab emirates': 'ae', uae: 'ae',\n  'saudi arabia': 'sa', mexico: 'mx', 'dominican republic': 'do', haiti: 'ht', 'puerto rico': 'pr', 'cayman islands': 'ky', belize: 'bz', philippines: 'ph', malaysia: 'my',\n  'papua new guinea': 'pg', fiji: 'fj', mongolia: 'mn', russia: 'ru', chile: 'cl', peru: 'pe', bolivia: 'bo', paraguay: 'py', uruguay: 'uy', cyprus: 'cy', malta: 'mt' };\nconst country = String(b.country || '').trim();\nreturn [{ json: {\n  run_id: b.runId || ('run-' + Date.now()), country, gl: GL[country.toLowerCase()] || '',\n  serper_key: String(b.serperKey || '').trim(),\n  max: Math.max(1, Math.min(500, Number(b.max) || 60)),\n  mode: b.mode === 'my_list' ? 'my_list' : 'find_new',\n  my_dealers: clean(b.myDealers), queries: clean(b.queries), locations: [...new Set(clean(b.regions))],\n  callback_url: String(b.callbackUrl || ''),\n} }];"
+      },
+      "id": "e2bee6c9-5113-496e-bb15-6d08ed718ceb",
+      "name": "Search settings",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.queries.length === 0 && $json.mode === 'find_new' }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "856252c7-6b20-45a1-9bfe-17c9b60deff4",
+      "name": "Need queries?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        520,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const s = $input.first().json;\nconst prompt = `You help a company called Chiyo Aki. Chiyo Aki exports used and new vehicles (cars, SUVs, pickups, vans, trucks, buses) to ${s.country} and sells them to car dealers, vehicle importers and dealerships there.\nWrite 14 short Google Maps search phrases that find exactly those buyers in ${s.country}: used car dealers, importers, dealerships, commercial vehicle dealers, vehicle traders. Use the words people in ${s.country} use. Do NOT include a town or the country name: they are added automatically. No duplicates. Return only JSON: {\"queries\": [\"phrase 1\", \"phrase 2\"]}`;\nreturn [{ json: { prompt } }];"
+      },
+      "id": "e033fa83-6e38-4e79-9dbc-1b5080d969a2",
+      "name": "Build Queries Prompt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        780,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googlePalmApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ contents: [{ parts: [{ text: $json.prompt }] }], generationConfig: { temperature: 0.5, maxOutputTokens: 1024, responseMimeType: 'application/json' } }) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "8c33e481-de68-45e5-b5df-44b4ea597c51",
+      "name": "Gemini - Queries",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1040,
+        140
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000,
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "gb6T5RI9lhGcL0W1",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const s = $('Search settings').first().json;\nconst DEFAULTS = ['used car dealers', 'car importers', 'auto importers', 'motor vehicle dealerships', 'Japanese used car dealers', 'pre-owned car dealerships',\n  'commercial vehicle dealers', 'truck dealers', 'van importers', 'SUV dealers', 'automotive import and export companies', 'vehicle trading companies'];\nlet qs = [];\ntry {\n  const res = $input.first().json || {};\n  const raw = ((((res.candidates || [])[0] || {}).content || {}).parts || []).map((p) => p.text || '').join('').trim().replace(/^```(?:json)?\\s*/i, '').replace(/```\\s*$/, '');\n  let j; try { j = JSON.parse(raw); } catch (e) { const m = raw.match(/\\{[\\s\\S]*\\}/); j = m ? JSON.parse(m[0]) : {}; }\n  qs = (Array.isArray(j) ? j : j.queries || []).map((x) => String(x).trim()).filter(Boolean);\n} catch (e) { /* falls back to the default searches */ }\nif (!qs.length) qs = DEFAULTS;\nreturn [{ json: { ...s, queries: [...new Set(qs)].slice(0, 16) } }];"
+      },
+      "id": "4c85643e-d0d7-4389-b7d0-341b16fbfd33",
+      "name": "Parse Queries",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1300,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: $input.first().json }];"
+      },
+      "id": "63e656ad-265e-429e-96ec-f1b1439f2524",
+      "name": "Final settings",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1560,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const s = $('Final settings').first().json;\nconst detail = s.mode === 'my_list' ? s.my_dealers.length + ' dealers to look up' : s.locations.length + ' places, ' + s.queries.length + ' search phrases (' + (s.locations.length * s.queries.length) + ' searches max)';\nif (s.callback_url) {\n  try { await this.helpers.httpRequest({ method: 'POST', url: s.callback_url, json: true, timeout: 8000, body: { step: 'plan', detail } }); } catch (e) { /* progress is best effort */ }\n}\nreturn $input.all();"
+      },
+      "id": "23728ab9-bee1-41d5-81e7-34adfde3b270",
+      "name": "Report Plan",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1820,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1d0wnmEfGbiZjvxEBH61M7cfCKq0l--0XUiZjX_FliSk",
+          "mode": "list",
+          "cachedResultName": "Jamaica Dealers",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1d0wnmEfGbiZjvxEBH61M7cfCKq0l--0XUiZjX_FliSk/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1d0wnmEfGbiZjvxEBH61M7cfCKq0l--0XUiZjX_FliSk/edit#gid=0"
+        },
+        "options": {}
+      },
+      "id": "5c737020-2da9-44d0-971b-5e1bc6281f79",
+      "name": "Read saved dealers",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        2080,
+        300
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "t4nIm7Y8mz7rsHXA",
+          "name": "Google Sheets account"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Runs every search phrase in every place and removes duplicates (your original logic)\nconst s = $('Final settings').first().json;\nconst none = (error, stats = {}) => [{ json: { __none: true, error, stats } }];\nif (!s.serper_key) return none('No Serper key was received. Add it in the dashboard under Settings.');\nif (s.mode === 'find_new' && !s.locations.length) return none('No regions were selected.');\nconst norm = n => String(n).toLowerCase().replace(/&/g, ' and ').replace(/['\u2019.]/g, '')\n  .replace(/\\b(limited|ltd|company|co)\\b/g, ' ').replace(/[^a-z0-9]/g, '');\nconst mine = s.my_dealers.map(norm).filter(Boolean);\nconst known = title => { const t = norm(title);\n  return mine.some(m => t === m || (Math.min(t.length, m.length) >= 8 && (t.includes(m) || m.includes(t)))); };\n\nif (s.mode === 'my_list') {\n  if (!s.my_dealers.length) return none('Paste your dealer names first.');\n  return s.my_dealers.slice(0, s.max).map(name => ({ json: { name, address: '', category: '', maps_phone: '', maps_website: '',\n    rating: '', reviews: 0, found_by: 'my list', matched_searches: 0, stats: { searches: 0, found: s.my_dealers.length, skippedMine: 0, skippedExisting: 0 } } }));\n}\n// Customers already saved in the Google Sheet (matched by name, phone or website)\nconst phoneKey = v => { const d = String(v || '').replace(/\\D/g, ''); return d.length >= 7 ? d.slice(-10) : ''; };\nconst siteKey = v => { const h = (String(v || '').toLowerCase().match(/^(?:https?:\\/\\/)?(?:www\\.)?([^\\/?#\\s]+)/) || [])[1] || '';\n  return /(facebook|instagram|linkedin|google|wa\\.me|linktr)/.test(h) ? '' : h; };\nconst saved = { names: new Set(), phones: new Set(), sites: new Set() };\nfor (const { json: r } of $('Read saved dealers').all()) {\n  if (r.name) saved.names.add(norm(r.name));\n  for (const v of [r.maps_phone, r.phone]) if (phoneKey(v)) saved.phones.add(phoneKey(v));\n  for (const v of [r.maps_website, r.website]) if (siteKey(v)) saved.sites.add(siteKey(v));\n}\nconst alreadySaved = p => saved.names.has(norm(p.title)) || saved.phones.has(phoneKey(p.phoneNumber))\n  || saved.sites.has(siteKey(p.website));\nconst seen = new Map();\nlet lastError = '', searches = 0, skippedMine = 0, skippedExisting = 0;\n\n// Search 5 at a time, and stop before n8n's 300 second limit\nconst started = Date.now();\nconst jobs = s.queries.flatMap(query => s.locations.map(location => ({ location, query })));  // every place for phrase 1, then phrase 2 ...\nconst search = async job => {\n  try {\n    const body = { q: `${job.query} in ${job.location}, ${s.country}` };\n    if (s.gl) body.gl = s.gl;\n    const res = await this.helpers.httpRequest({ method: 'POST', url: 'https://google.serper.dev/places',\n      headers: { 'X-API-KEY': s.serper_key }, body, json: true, timeout: 10000 });\n    return { ...job, places: res.places || [] };\n  } catch (e) { lastError = e.message; return { ...job, places: [] }; }\n};\n\nlet found = 0;\nfor (let i = 0; i < jobs.length; i += 5) {\n  if (seen.size >= s.max || Date.now() - started > 240000) break;   // saves search credits\n  const batch = jobs.slice(i, i + 5);\n  searches += batch.length;\n  for (const { query, location, places } of await Promise.all(batch.map(search))) {\n    for (const p of places) {\n      found++;\n      if (known(p.title)) { skippedMine++; continue; }          // in my list\n      if (alreadySaved(p)) { skippedExisting++; continue; }     // saved on an earlier run\n      const key = p.cid || `${p.title}|${p.address}`.toLowerCase();\n      if (seen.has(key)) { seen.get(key).matched_searches++; continue; }\n      seen.set(key, { name: p.title, address: p.address || '', category: p.category || '',\n        maps_phone: p.phoneNumber || '', maps_website: p.website || '',\n        rating: p.rating || '', reviews: p.ratingCount || 0, found_by: `${query} / ${location}`, matched_searches: 1 });\n    }\n  }\n}\nconst stats = { searches, found, skippedMine, skippedExisting };\nif (!seen.size) return none('No NEW customers found.' + (lastError ? ' Serper said: ' + lastError : ' Try other search phrases or more regions.'), stats);\n// Most reviewed first (a rough sign of an active business)\nreturn [...seen.values()].sort((a, b) => b.reviews - a.reviews).slice(0, s.max).map(json => ({ json: { ...json, stats } }));\n"
+      },
+      "id": "7fe655e7-5a2a-4a5b-988e-b90a3dcb2a2e",
+      "name": "Find dealers",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2340,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const s = $('Final settings').first().json;\nconst first = (($input.all()[0] || {}).json) || {};\nconst st = first.stats || {};\nconst skipped = (st.skippedMine || 0) + (st.skippedExisting || 0);\nconst detail = first.__none ? 'No new customers found' : $input.all().length + ' new customers' + (skipped ? ', ' + skipped + ' known ones skipped' : '') + ' (' + (st.searches || 0) + ' searches)';\nif (s.callback_url) {\n  try { await this.helpers.httpRequest({ method: 'POST', url: s.callback_url, json: true, timeout: 8000, body: { step: 'search', detail } }); } catch (e) { /* progress is best effort */ }\n}\nreturn $input.all();"
+      },
+      "id": "c918e867-da3b-4581-88ba-b424edbb12e9",
+      "name": "Report Search",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2600,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.__none !== true }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "3686871f-da6b-4313-bb3b-d377e8899918",
+      "name": "Found any?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2860,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $('Find dealers').first().json;\nreturn [{ json: { ok: false, error: d.error || 'No customers were found.' } }];"
+      },
+      "id": "c6d4c3db-9c27-46cb-9344-8423f7fe935b",
+      "name": "Respond With Error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3120,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "batchSize": 3,
+        "options": {}
+      },
+      "id": "89d43eb9-998c-481f-99bb-9c3b1af5d9a2",
+      "name": "Loop 3 at a time",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        3120,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Finds the website, contacts and brands for one dealer\nconst S = $('Final settings').first().json;\nconst SERPER_KEY = S.serper_key;\nconst COUNTRY = S.country;\nconst { stats, ...d } = $json;\n\nconst http = o => this.helpers.httpRequest({ timeout: 10000, ...o });\nconst search = async q => (await http({ method: 'POST', url: 'https://google.serper.dev/search',\n  headers: { 'X-API-KEY': SERPER_KEY }, body: { q, ...(S.gl ? { gl: S.gl } : {}) }, json: true })).organic || [];\nconst page = async url => {\n  try { return String(await http({ url, headers: { 'User-Agent': 'Mozilla/5.0' } })); }\n  catch (e) { return ''; }\n};\n\nconst generic = [...COUNTRY.toLowerCase().split(/[^a-z]+/).filter(Boolean), 'limited','ltd','auto','autos','car','cars','sales','motor','motors','imports','import','company','and','rental','rentals','parts','the','jamaica','trading','dealer','vehicle','vehicles','services'];\nconst words = d.name.toLowerCase().replace(/['\u2019]/g, '').split(/[^a-z0-9]+/).filter(Boolean);\nlet keys = words.filter(w => w.length > 2 && !generic.includes(w));\nif (!keys.length) keys = [words.join('')];\nconst squash = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');\nconst matches = s => keys.some(k => squash(s).includes(k));\nconst host = u => (u.match(/^https?:\\/\\/(?:www\\.)?([^\\/?#]+)/i) || [])[1] || '';\nconst social = /(facebook|instagram|linkedin)\\.com/i;\nconst directory = /(facebook|instagram|linkedin|youtube|tiktok|twitter|yellow|dnb|tradeboard|jucda|findyello|mapquest|yelp|wikipedia|jacars)/i;\n\nconst out = { ...d, website: '', email: '', phone: '', whatsapp: '', brands: '', social_links: '',\n  email_source: '', phone_source: '', whatsapp_source: '', status: '',\n  country: COUNTRY, found_at: new Date().toISOString(), run_id: S.run_id };\n\nconst add = (field, value, source) => {\n  if (value && !out[field]) { out[field] = value; out[field + '_source'] = source; }\n};\nconst extract = (text, source) => {\n  const email = (text.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/gi) || [])\n    .find(e => !/\\.(png|jpe?g|gif|webp|svg)$|example|sentry|wixpress|domain\\.com/i.test(e));\n  add('email', email, source);\n  const phone = /^jamaica$/i.test(COUNTRY)\n    ? text.match(/(?:\\+?1[\\s.-]?)?\\(?\\b(?:876|658)\\b\\)?[\\s.-]*\\d{3}[\\s.-]?\\d{4}\\b/)\n    : text.match(/\\+\\d{1,3}[\\s.-]?\\(?\\d{1,4}\\)?[\\s.-]?\\d{3,4}[\\s.-]?\\d{3,4}/);   // other countries: only numbers that start with +country code\n  add('phone', phone && phone[0].trim(), source);\n  // Only an explicit WhatsApp link or label counts\n  const wa = text.match(/(?:wa\\.me\\/|whatsapp\\.com\\/send\\/?\\?phone=)\\+?(\\d{10,15})/i)\n    || text.match(/whats\\s?app\\s*(?:us|number|no\\.?)?\\s*[:\\-]?\\s*(\\+?[\\d()][\\d\\s().-]{8,16}\\d)/i);\n  add('whatsapp', wa && wa[1].trim(), source);\n};\n\nconst links = new Set();\nconst brands = new Set();\nconst errors = [];\ntry {\n  const results = await search(`\"${d.name}\" ${COUNTRY}`);\n  const mapsSite = d.maps_website || '';\n  if (social.test(mapsSite)) links.add(mapsSite);\n  const site = mapsSite && !directory.test(host(mapsSite)) ? { link: mapsSite }\n    : results.find(r => !directory.test(host(r.link)) && matches(host(r.link)));\n  add('phone', d.maps_phone, 'Google Maps');\n  results.filter(r => social.test(r.link) && matches(r.title)).forEach(r => links.add(r.link));\n\n  if (site) {\n    const root = site.link.match(/^https?:\\/\\/[^\\/?#]+/i)[0];\n    out.website = root;\n    for (const path of ['', '/contact', '/contact-us', '/about', '/inventory']) {\n      const html = await page(root + path);\n      if (!html) continue;\n      extract(html, root + path);\n      const text = html.replace(/<script[\\s\\S]*?<\\/script>|<style[\\s\\S]*?<\\/style>|<[^>]*>/gi, ' ');\n      for (const b of ['Toyota','Honda','Nissan','Mazda','Suzuki','Mitsubishi','Subaru','Isuzu','Daihatsu','Lexus','BMW','Mercedes','Audi','Volkswagen','Hyundai','Kia','Ford','Hino','Fuso','JCB','Caterpillar','Komatsu','Yamaha'])\n        if (new RegExp(`\\\\b${b}\\\\b`, 'i').test(text)) brands.add(b);\n      (html.match(/https?:\\/\\/(?:www\\.)?(?:facebook|instagram|linkedin)\\.com\\/[^\"'\\s<>?]+/gi) || [])\n        .filter(l => !/sharer|share|plugins|\\/tr$/i.test(l)).forEach(l => links.add(l));\n    }\n  }\n\n  // Fall back to search-result snippets for social media (no direct scraping)\n  if (!out.email || !out.whatsapp) {\n    const found = await search(`\"${d.name}\" ${COUNTRY} whatsapp OR email facebook OR instagram OR linkedin`);\n    for (const r of found.filter(r => social.test(r.link) && matches(r.title))) {\n      links.add(r.link);\n      extract(`${r.title} ${r.snippet || ''}`, r.link);\n    }\n  }\n} catch (e) {\n  errors.push(e.message);\n}\n\nout.brands = [...brands].join(', ');\nout.social_links = [...links].slice(0, 4).join(' | ');\nconst fromSocial = [out.email_source, out.phone_source, out.whatsapp_source].some(s => social.test(s));\nout.status = errors.length ? 'error: ' + errors[0]\n  : !(out.email || out.phone || out.whatsapp) ? 'not found'\n  : fromSocial ? 'needs checking' : 'found on website';\nreturn { json: out };\n"
+      },
+      "id": "14f9a43c-af00-4a02-a7cd-9daf6b7d50d5",
+      "name": "Find contacts",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3380,
+        420
+      ],
+      "mode": "runOnceForEachItem"
+    },
+    {
+      "parameters": {
+        "jsCode": "const s = $('Final settings').first().json;\nconst detail = $input.all().length + ' customers checked for websites and contacts';\nif (s.callback_url) {\n  try { await this.helpers.httpRequest({ method: 'POST', url: s.callback_url, json: true, timeout: 8000, body: { step: 'contacts', detail } }); } catch (e) { /* progress is best effort */ }\n}\nreturn $input.all();"
+      },
+      "id": "0d3b13d6-231d-4e56-ae15-26ccd5c32851",
+      "name": "Report Contacts",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3380,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1d0wnmEfGbiZjvxEBH61M7cfCKq0l--0XUiZjX_FliSk",
+          "mode": "list",
+          "cachedResultName": "Jamaica Dealers",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1d0wnmEfGbiZjvxEBH61M7cfCKq0l--0XUiZjX_FliSk/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1d0wnmEfGbiZjvxEBH61M7cfCKq0l--0XUiZjX_FliSk/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "name": "={{ $json.name }}",
+            "address": "={{ $json.address }}",
+            "category": "={{ $json.category }}",
+            "maps_phone": "={{ $json.maps_phone }}",
+            "maps_website": "={{ $json.maps_website }}",
+            "rating": "={{ $json.rating }}",
+            "reviews": "={{ $json.reviews }}",
+            "found_by": "={{ $json.found_by }}",
+            "matched_searches": "={{ $json.matched_searches }}",
+            "website": "={{ $json.website }}",
+            "email": "={{ $json.email }}",
+            "phone": "={{ $json.phone }}",
+            "whatsapp": "={{ $json.whatsapp }}",
+            "brands": "={{ $json.brands }}",
+            "social_links": "={{ $json.social_links }}",
+            "email_source": "={{ $json.email_source }}",
+            "phone_source": "={{ $json.phone_source }}",
+            "whatsapp_source": "={{ $json.whatsapp_source }}",
+            "status": "={{ $json.status }}",
+            "country": "={{ $json.country }}",
+            "found_at": "={{ $json.found_at }}",
+            "run_id": "={{ $json.run_id }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "name",
+              "displayName": "name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "address",
+              "displayName": "address",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "category",
+              "displayName": "category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "maps_phone",
+              "displayName": "maps_phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "maps_website",
+              "displayName": "maps_website",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "rating",
+              "displayName": "rating",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "reviews",
+              "displayName": "reviews",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "found_by",
+              "displayName": "found_by",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "matched_searches",
+              "displayName": "matched_searches",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "website",
+              "displayName": "website",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "phone",
+              "displayName": "phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "whatsapp",
+              "displayName": "whatsapp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "brands",
+              "displayName": "brands",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "social_links",
+              "displayName": "social_links",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "email_source",
+              "displayName": "email_source",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "phone_source",
+              "displayName": "phone_source",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "whatsapp_source",
+              "displayName": "whatsapp_source",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "country",
+              "displayName": "country",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "found_at",
+              "displayName": "found_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "run_id",
+              "displayName": "run_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "cd20681d-07a0-4fb2-860a-eb03879a30ac",
+      "name": "Save to Google Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        3640,
+        180
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "t4nIm7Y8mz7rsHXA",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const s = $('Final settings').first().json;\nconst detail = $('Save to Google Sheet').all().length + ' customers added to the sheet';\nif (s.callback_url) {\n  try { await this.helpers.httpRequest({ method: 'POST', url: s.callback_url, json: true, timeout: 8000, body: { step: 'save', detail } }); } catch (e) { /* progress is best effort */ }\n}\nreturn $input.all();"
+      },
+      "id": "870429a8-94ce-425a-8304-665004a7cf69",
+      "name": "Report Save",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3900,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const st = ($('Find dealers').first().json || {}).stats || {};\nconst s = $('Final settings').first().json;\nreturn [{ json: { ok: true, found: st.found || 0, added: $('Save to Google Sheet').all().length, skippedExisting: st.skippedExisting || 0,\n  skippedMine: st.skippedMine || 0, searches: st.searches || 0, queries: s.queries } }];"
+      },
+      "id": "1c57c827-619d-4a61-989b-e035c382f07b",
+      "name": "Respond With Summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4160,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "customers-list",
+        "responseMode": "lastNode",
+        "responseData": "firstEntryJson",
+        "options": {}
+      },
+      "id": "8061fbdc-5694-4448-887a-504be6dd0e80",
+      "name": "Customers Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        760
+      ],
+      "webhookId": "c196c30a-c7a0-4850-a053-6b150f5f379f"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1d0wnmEfGbiZjvxEBH61M7cfCKq0l--0XUiZjX_FliSk",
+          "mode": "list",
+          "cachedResultName": "Jamaica Dealers",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1d0wnmEfGbiZjvxEBH61M7cfCKq0l--0XUiZjX_FliSk/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1d0wnmEfGbiZjvxEBH61M7cfCKq0l--0XUiZjX_FliSk/edit#gid=0"
+        },
+        "options": {}
+      },
+      "id": "6ff384e4-2eb3-4270-b419-fd6d7ed7a343",
+      "name": "Read customers sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        260,
+        760
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "t4nIm7Y8mz7rsHXA",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Turns sheet rows into the customer cards shown in the dashboard\nconst hash = (s) => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };\nconst social = /(facebook|instagram|linkedin|youtube|tiktok|twitter|wa\\.me)/i;\nconst str = (v) => (v === undefined || v === null ? '' : String(v).trim());\nconst customers = [];\nfor (const it of $input.all()) {\n  const r = it.json || {};\n  const name = str(r.name);\n  if (!name) continue;\n  const address = str(r.address);\n  let website = str(r.website) || str(r.maps_website);\n  const socials = str(r.social_links);\n  const extraSocial = [];\n  if (website && social.test(website)) { extraSocial.push(website); website = ''; }\n  const lastPart = address.split(',').pop().trim();\n  const country = str(r.country) || (/^[A-Za-z .'-]{3,40}$/.test(lastPart) ? lastPart : '');\n  const place = str(r.found_by).split(' / ').pop();\n  customers.push({\n    id: hash(name.toLowerCase() + '|' + address.toLowerCase()),\n    name, country, region: place === 'my list' ? '' : place, address,\n    phone: str(r.phone) || str(r.maps_phone), email: str(r.email), whatsapp: str(r.whatsapp),\n    website, brands: str(r.brands), socialLinks: [socials, ...extraSocial].filter(Boolean).join(' | '),\n    rating: Number(r.rating) || 0, reviews: Number(r.reviews) || 0, category: str(r.category),\n    query: str(r.found_by), status: str(r.status), foundAt: str(r.found_at),\n  });\n}\nreturn [{ json: { customers } }];"
+      },
+      "id": "f760077d-f479-4454-bccc-f60f5b4703aa",
+      "name": "Build Customers List",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        760
+      ]
+    }
+  ],
+  "connections": {
+    "Regions Webhook": {
+      "main": [
+        [
+          {
+            "node": "Build Regions Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Regions Prompt": {
+      "main": [
+        [
+          {
+            "node": "Gemini - Regions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini - Regions": {
+      "main": [
+        [
+          {
+            "node": "Parse Regions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Webhook": {
+      "main": [
+        [
+          {
+            "node": "Search settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search settings": {
+      "main": [
+        [
+          {
+            "node": "Need queries?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Need queries?": {
+      "main": [
+        [
+          {
+            "node": "Build Queries Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Final settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Queries Prompt": {
+      "main": [
+        [
+          {
+            "node": "Gemini - Queries",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini - Queries": {
+      "main": [
+        [
+          {
+            "node": "Parse Queries",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Queries": {
+      "main": [
+        [
+          {
+            "node": "Final settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Final settings": {
+      "main": [
+        [
+          {
+            "node": "Report Plan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Report Plan": {
+      "main": [
+        [
+          {
+            "node": "Read saved dealers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read saved dealers": {
+      "main": [
+        [
+          {
+            "node": "Find dealers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find dealers": {
+      "main": [
+        [
+          {
+            "node": "Report Search",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Report Search": {
+      "main": [
+        [
+          {
+            "node": "Found any?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Found any?": {
+      "main": [
+        [
+          {
+            "node": "Loop 3 at a time",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond With Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop 3 at a time": {
+      "main": [
+        [
+          {
+            "node": "Report Contacts",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Find contacts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find contacts": {
+      "main": [
+        [
+          {
+            "node": "Loop 3 at a time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Report Contacts": {
+      "main": [
+        [
+          {
+            "node": "Save to Google Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save to Google Sheet": {
+      "main": [
+        [
+          {
+            "node": "Report Save",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Report Save": {
+      "main": [
+        [
+          {
+            "node": "Respond With Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Customers Webhook": {
+      "main": [
+        [
+          {
+            "node": "Read customers sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read customers sheet": {
+      "main": [
+        [
+          {
+            "node": "Build Customers List",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

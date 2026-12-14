@@ -1,15 +1,15 @@
-import { IconGlobe, IconUsers, IconRepeat, IconChat, IconPlus } from './Icons.jsx';
+import { IconGlobe, IconUsers, IconRepeat, IconChat, IconPlus, IconKey } from './Icons.jsx';
 
 function Dot({ ok }) { return <span className={'dot ' + (ok === true ? '' : ok === false ? 'off' : 'unknown')} />; }
 
 const OTHER = [
-  { path: '/find-customers', label: 'Find customers', Icon: IconUsers },
   { path: '/facebook-reposts', label: 'Facebook reposts', Icon: IconRepeat },
   { path: '/whatsapp-sales-ai', label: 'WhatsApp sales AI', Icon: IconChat },
 ];
 
 export default function Sidebar({ route, status, collapsed }) {
   const inWebsite = route.parts[0] === 'website-data';
+  const inFind = route.parts[0] === 'find-customers';
   const section = route.parts[1];
   const link = (path, label, extra = {}) => (
     <a className={'nav' + (route.path === path ? ' active' : '') + (extra.className ? ' ' + extra.className : '')} href={'#' + path} aria-label={label} title={collapsed ? label : undefined} aria-current={route.path === path ? 'page' : undefined}>
@@ -26,6 +26,13 @@ export default function Sidebar({ route, status, collapsed }) {
       </div>
       <nav id="main-navigation" aria-label="Main" className="nav-list">
         <div className="nav-label">WORKFLOWS</div>
+        <a className={'nav' + (inFind ? ' active' : '')} href="#/find-customers/find" aria-label="Find customers" title={collapsed ? 'Find customers' : undefined}><IconUsers /><span className="nav-text">Find customers</span></a>
+        {inFind && (
+          <>
+            <a className={'sub' + (section === 'find' ? ' active' : '')} href="#/find-customers/find" aria-current={section === 'find' ? 'page' : undefined}><span className="nav-text">Find customers</span></a>
+            <a className={'sub' + (section === 'all' ? ' active' : '')} href="#/find-customers/all" aria-current={section === 'all' ? 'page' : undefined}><span className="nav-text">All customers</span></a>
+          </>
+        )}
         <a className={'nav' + (inWebsite ? ' active' : '')} href="#/website-data/run" aria-label="Website data" title={collapsed ? 'Website data' : undefined}><IconGlobe /><span className="nav-text">Website data</span></a>
         {inWebsite && (
           <>
@@ -34,6 +41,7 @@ export default function Sidebar({ route, status, collapsed }) {
           </>
         )}
         {OTHER.map(({ path, label, Icon }) => <div key={path} style={{ display: 'contents' }}>{link(path, label, { Icon })}</div>)}
+        {link('/settings', 'Settings', { Icon: IconKey })}
         {link('/add-workflow', 'Add workflow', { Icon: IconPlus, className: 'dashed' })}
       </nav>
       <div className="sidebar-footer">

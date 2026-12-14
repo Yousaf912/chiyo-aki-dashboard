@@ -1,0 +1,32 @@
+{
+ "jamaica": [
+  "Kingston",
+  "Half Way Tree",
+  "New Kingston",
+  "Portmore",
+  "Spanish Town",
+  "May Pen",
+  "Mandeville",
+  "Montego Bay",
+  "Negril",
+  "Ocho Rios",
+  "St. Ann's Bay",
+  "Port Antonio",
+  "Morant Bay",
+  "Savanna-la-Mar",
+  "Black River",
+  "Falmouth",
+  "Lucea",
+  "Old Harbour",
+  "Linstead",
+  "Port Maria"
+ ],
+ "default": [
+  "Capital city",
+  "Largest port city",
+  "North region",
+  "South region",
+  "East region",
+  "West region"
+ ]
+}

@@ -2,6 +2,7 @@
 const http = require('http'); const fs = require('fs'); const path = require('path');
 const demo = JSON.parse(fs.readFileSync(path.join(__dirname, '../server/demo-result.json'), 'utf8'));
 const saved = [];
+const customers = [];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 http.createServer(async (req, res) => {
   const body = await new Promise((ok) => { let b = ''; req.on('data', (c) => b += c); req.on('end', () => ok(b)); });
@@ -17,6 +18,16 @@ http.createServer(async (req, res) => {
     res.setHeader('content-type', 'application/json'); return res.end(JSON.stringify(r));
   }
   if (req.url.startsWith('/webhook/website-data-results')) { res.setHeader('content-type', 'application/json'); return res.end(JSON.stringify({ results: saved })); }
+  if (req.url.startsWith('/webhook/find-regions')) { res.setHeader('content-type', 'application/json'); return res.end(JSON.stringify({ regions: ['Nairobi', 'Mombasa', 'Kisumu', 'Nakuru'] })); }
+  if (req.url.startsWith('/webhook/find-customers-run') && req.method === 'POST') {
+    const j = JSON.parse(body);
+    const cb = (step, detail) => fetch(j.callbackUrl, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ step, detail }) });
+    if (!j.serperKey) { res.setHeader('content-type', 'application/json'); return res.end(JSON.stringify({ ok: false, error: 'No Serper key was received.' })); }
+    for (const [step, detail] of [['plan', 'x'], ['search', '2 new customers'], ['contacts', '2 checked'], ['save', '2 added']]) { await sleep(500); await cb(step, detail); }
+    customers.push({ id: 'm' + customers.length, name: 'Mock Dealer ' + customers.length, country: j.country, region: j.regions[0], address: 'Street, ' + j.regions[0], phone: '+254 700 000 000', website: 'https://mock' + customers.length + '.com', rating: 4.2, reviews: 12, category: 'Car dealer', query: 'car dealers / ' + j.regions[0], status: 'found on website', foundAt: new Date().toISOString(), email: '', whatsapp: '', brands: '', socialLinks: '' });
+    res.setHeader('content-type', 'application/json'); return res.end(JSON.stringify({ ok: true, found: 9, added: 1, skippedExisting: 2, skippedMine: 1, searches: 4, queries: ['car dealers'] }));
+  }
+  if (req.url.startsWith('/webhook/customers-list')) { res.setHeader('content-type', 'application/json'); return res.end(JSON.stringify({ customers })); }
   if (req.url === '/healthz') { res.setHeader('content-type','application/json'); return res.end('{"status":"ok"}'); }
   res.statusCode = 404; res.end('no');
 }).listen(process.env.PORT || 5999, () => console.log('mock n8n up'));

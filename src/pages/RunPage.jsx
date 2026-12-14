@@ -2,23 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { api } from '../lib/api.js';
 import { resultPath } from '../lib/router.js';
 import { IconPlay } from '../components/Icons.jsx';
-import { Alert, RunStatusChip, Spinner } from '../components/Ui.jsx';
-
-function StepList({ steps }) {
-  return (
-    <div className="steps">
-      {steps.map((s, i) => (
-        <div key={s.key} className={'step ' + s.state}>
-          <span className={'step-num ' + s.state}>{s.state === 'running' ? <Spinner /> : i + 1}</span>
-          <div className="step-text">
-            <span className="step-title">{s.title}</span>
-            <span className="step-detail">{s.detail || (s.state === 'running' ? 'Working...' : s.state === 'pending' ? 'Waiting' : s.state === 'failed' ? 'Stopped here' : '')}</span>
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
+import { Alert, RunStatusChip, Spinner, StepList } from '../components/Ui.jsx';
 
 export default function RunPage({ route }) {
   const q = route.query || {};
