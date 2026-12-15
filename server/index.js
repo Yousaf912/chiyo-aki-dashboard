@@ -8,11 +8,17 @@ const { summarize } = require('./summary');
 const { request } = require('./http-client');
 const { Settings } = require('./settings');
 const { Find, domainOf } = require('./find');
+const { Whatsapp } = require('./whatsapp');
+const { Stock } = require('./stock');
 
 const store = new Store(config.dataDir);
 const runs = new Runs(store);
 const settings = new Settings(config.dataDir);
 const find = new Find(store, settings);
+const wa = new Whatsapp(config.dataDir, settings);
+const stock = new Stock(config.dataDir);
+const social = new (require('./social').Social)(config.dataDir);
+const cnf = new (require('./cnf').Cnf)(config.dataDir, settings);
 
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
@@ -118,7 +124,9 @@ async function api(req, res, url) {
     const body = await readBody(req).catch((e) => ({ __error: e.message }));
     if (body.__error) return send(res, 400, { error: body.__error });
     settings.update(body);
-    return send(res, 200, settings.publicView());
+    const view = settings.publicView();
+    if (typeof body.wahaKey === 'string' && body.wahaKey.trim() || body.clearWaha === true || body.syncWaha === true) view.wahaSync = await wa.syncWaha();
+    return send(res, 200, view);
   }
 
   // ---- find customers
@@ -178,6 +186,61 @@ async function api(req, res, url) {
     if (!c) return send(res, 404, { error: 'Customer not found. Press "Refresh from Sheet" on the All customers page.' });
     const map = await checkedMap();
     return send(res, 200, { customer: { ...c, websiteResultId: map.get(domainOf(c.website)) || null } });
+  }
+
+  // ---- Stock upload
+  if (p === '/api/social/status' && m === 'GET') return send(res, 200, social.status());
+  if (p === '/api/social/health' && m === 'GET') return send(res, 200, await social.health());
+  if (p === '/api/social/leads' && m === 'GET') { try { return send(res, 200, await social.leads()); } catch (e) { return send(res, e.status || 502, { error: e.message }); } }
+  if (p === '/api/social/run' && m === 'POST') {
+    const body = await readBody(req, 64 * 1024).catch(() => null);
+    if (!body) return send(res, 400, { error: 'Could not read the request.' });
+    try { return send(res, 200, await social.start(body)); } catch (e) { return send(res, e.status || 500, { error: e.message }); }
+  }
+  if (p === '/api/cnf/config' && m === 'GET') return send(res, 200, cnf.getConfig());
+  if (p === '/api/cnf/config' && m === 'PUT') {
+    const body = await readBody(req, 64 * 1024).catch(() => null);
+    if (!body) return send(res, 400, { error: 'Could not read the settings.' });
+    try { return send(res, 200, cnf.setConfig(body)); } catch (e) { return send(res, e.status || 500, { error: e.message }); }
+  }
+  if (p === '/api/cnf/rate' && m === 'GET') { try { return send(res, 200, await cnf.rate()); } catch (e) { return send(res, e.status || 502, { error: e.message }); } }
+  if (p === '/api/cnf/dimensions' && m === 'POST') {
+    const body = await readBody(req, 16 * 1024).catch(() => null);
+    if (!body) return send(res, 400, { error: 'Could not read the request.' });
+    try { return send(res, 200, await cnf.dimensions(body)); } catch (e) { return send(res, e.status || 502, { error: e.message }); }
+  }
+  if (p === '/api/stock/list' && m === 'GET') { try { return send(res, 200, await stock.list()); } catch (e) { return send(res, e.status || 502, { error: e.message }); } }
+  if (p === '/api/stock/save' && m === 'POST') {
+    const body = await readBody(req, 6 * 1024 * 1024).catch((e) => ({ __error: e.message }));
+    if (body.__error) return send(res, 413, { error: 'The table is too large or could not be read.' });
+    try { return send(res, 200, await stock.saveTable(body)); } catch (e) { return send(res, e.status || 502, { error: e.message }); }
+  }
+  if (p === '/api/stock/history' && m === 'GET') return send(res, 200, { history: stock.history });
+  if (p === '/api/stock/upload' && m === 'POST') {
+    const body = await readBody(req, 18 * 1024 * 1024).catch((e) => ({ __error: e.message }));
+    if (body.__error) return send(res, 413, { error: 'The file is too large or could not be read.' });
+    try { return send(res, 200, await stock.upload(body)); } catch (e) { return send(res, e.status || 502, { error: e.message }); }
+  }
+
+  // ---- WhatsApp sales AI (chats are stored in the user's Postgres by n8n)
+  const waFail = (e) => send(res, e.status || 502, { error: e.message });
+  if (p === '/api/offers' && m === 'GET') return send(res, 200, { offers: wa.offers });
+  if (p === '/api/wa/chats' && m === 'GET') { try { return send(res, 200, { chats: await wa.chats() }); } catch (e) { return waFail(e); } }
+  if (p === '/api/wa/health' && m === 'GET') { try { return send(res, 200, { items: await wa.health() }); } catch (e) { return waFail(e); } }
+  if (p === '/api/wa/send' && m === 'POST') {
+    const body = await readBody(req).catch((e) => ({ __error: e.message }));
+    if (body.__error) return send(res, 400, { error: body.__error });
+    try { return send(res, 200, await wa.send(body)); } catch (e) { return waFail(e); }
+  }
+  mm = p.match(/^\/api\/wa\/chats\/([^/]+)(?:\/(ai|read))?$/);
+  if (mm) {
+    const id = decodeURIComponent(mm[1]);
+    try {
+      if (!mm[2] && m === 'GET') return send(res, 200, { chat: await wa.chat(id) });
+      if (!mm[2] && m === 'DELETE') return send(res, 200, await wa.remove(id));
+      if (mm[2] === 'ai' && m === 'POST') { const b = await readBody(req).catch(() => ({})); return send(res, 200, await wa.setAi(id, b.enabled === true)); }
+      if (mm[2] === 'read' && m === 'POST') return send(res, 200, await wa.markRead(id));
+    } catch (e) { return waFail(e); }
   }
 
   return send(res, 404, { error: 'Not found' });

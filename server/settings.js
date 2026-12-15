@@ -7,10 +7,10 @@ const last4 = (v) => (v && v.length > 4 ? v.slice(-4) : '');
 class Settings {
   constructor(dir) {
     this.file = path.join(dir, 'settings.json');
-    this.data = { serperKey: '', keys: [] };
+    this.data = { serperKey: '', wahaKey: '', keys: [] };
     try {
       const v = JSON.parse(fs.readFileSync(this.file, 'utf8'));
-      if (v && typeof v === 'object') this.data = { serperKey: String(v.serperKey || ''), keys: Array.isArray(v.keys) ? v.keys.filter((k) => k && k.name) : [] };
+      if (v && typeof v === 'object') this.data = { serperKey: String(v.serperKey || ''), wahaKey: String(v.wahaKey || ''), keys: Array.isArray(v.keys) ? v.keys.filter((k) => k && k.name) : [] };
     } catch { /* first start */ }
   }
   save() {
@@ -24,12 +24,16 @@ class Settings {
   publicView() {
     return {
       serper: { set: !!this.data.serperKey, last4: last4(this.data.serperKey) },
+      waha: { set: !!this.data.wahaKey, last4: last4(this.data.wahaKey) },
       keys: this.data.keys.map((k) => ({ name: k.name, set: !!k.value, last4: last4(k.value) })),
     };
   }
   serperKey() { return this.data.serperKey; }
+  wahaKey() { return this.data.wahaKey; }
   update(body) {
     if (typeof body.serperKey === 'string' && body.serperKey.trim()) this.data.serperKey = body.serperKey.trim().slice(0, 300);
+    if (typeof body.wahaKey === 'string' && body.wahaKey.trim()) this.data.wahaKey = body.wahaKey.trim().slice(0, 300);
+    if (body.clearWaha === true) this.data.wahaKey = '';
     if (body.clearSerper === true) this.data.serperKey = '';
     if (Array.isArray(body.keys)) {
       const old = new Map(this.data.keys.map((k) => [k.name, k.value]));

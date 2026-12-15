@@ -54,3 +54,116 @@ The `.env` paths must match those webhook paths. Production paths (`/webhook/...
 
 ### Security note
 Never paste a key into an n8n Code node or share it in a chat. If a key was shared anywhere, create a new one at serper.dev and paste the new one in Settings.
+
+## WhatsApp sales AI menu
+
+A WhatsApp-style inbox: chat list on the left, the conversation in the middle, what the AI knows about the customer on the right.
+
+### How it works
+1. Open a dealer in **Website data > Results**, go to **Our offer**, check the number, replace `[ADD PRICE]` and press **Open WhatsApp**.
+2. The dashboard opens the chat with that number and the offer already in the type bar. Press **Send**.
+3. The dealer page now shows **Offer sent** and **Open chat** instead of "Send offer" and the message box.
+4. When the customer answers on WhatsApp, your Sales AI workflow replies. In the chat header, **AI replies** switches the AI on or off for that one customer. When it is off the customer's messages still appear, but the AI does not answer; you can type your own replies.
+
+### Set up (once, about 10 minutes)
+1. **Sales AI workflow.** In n8n import the separate file `sales-ai-workflow-v3.json` (not stored in this folder because it contains your WAHA key; keep it out of GitHub). It is your "Chiyo Sales AI v2" with the chat logging added (nothing in your sales logic was changed). Pick your credentials again if n8n asks, then click **Execute workflow** on *Manual Trigger (run once)* one time. This creates the chat tables next to `customer_profiles`. Then **Publish**. If you keep v2 active as well, switch v2 off, or both will answer.
+2. **Dashboard API workflow.** Import `n8n/whatsapp-dashboard-api.json`. Pick your Postgres credential in its Postgres nodes, run *Manual Trigger (run once)* once, and **Publish**.
+3. **WAHA key.** In the dashboard open **Settings > WhatsApp (WAHA) key**, paste your WAHA API key and press Save. The dashboard sends it to n8n (webhook `wa-config`), which stores it in Postgres; both workflows read it from there. You never paste it inside n8n. Do this after both workflows are published.
+4. In WAHA, the webhook for message events must point to `http://host.docker.internal:5678/webhook/waha-incoming` (already the case for v2).
+5. Rebuild the dashboard: `docker compose up -d --build`.
+
+### What changed in the Sales AI workflow (v3)
+- Replies go to the person who wrote in, not to one fixed test number. To test with one number only, type it in *Test Config > reply_chat_id*.
+- Every message is saved in Postgres (`chat_messages`, `chat_meta`), so any number of customers and messages work at the same time.
+- If a customer sends several messages in a row, the workflow waits 8 seconds (node *Wait For More Messages*) and answers once, to all of them.
+- Per-customer AI switch: `chat_meta.ai_enabled`, controlled from the dashboard.
+- A message you send from the dashboard is also added to the AI's memory, so it knows what was already offered.
+
+### Notes
+- Chats are keyed by the WhatsApp id (for example `18765550199@c.us`). Customers that WhatsApp shows only as a hidden id (`@lid`) get their own chat; they cannot be matched to a phone number.
+- Demo mode (`DEMO_MODE=1`) shows sample chats and simulates a customer reply; nothing is sent.
+- Webhook paths can be changed with `N8N_WA_CHATS_PATH`, `N8N_WA_MESSAGES_PATH`, `N8N_WA_SEND_PATH`, `N8N_WA_AI_PATH`, `N8N_WA_READ_PATH`.
+
+### Webhook links (all paths)
+**A. Dashboard to n8n** (the dashboard calls these; they are the `N8N_WA_*` lines in `.env`, base `http://host.docker.internal:5678`). They all belong to the workflow *WhatsApp dashboard API* and work only after it is **Published**:
+
+| Webhook node | Method | Path | Used for |
+|---|---|---|---|
+| Chats Webhook | GET | `/webhook/wa-chats` | chat list |
+| Messages Webhook | GET | `/webhook/wa-messages?customerId=...` | one chat and profile |
+| Send Webhook | POST | `/webhook/wa-send` | send a message |
+| AI Switch Webhook | POST | `/webhook/wa-ai` | AI replies on or off |
+| Read Webhook | POST | `/webhook/wa-read` | mark chat as read |
+| Config Webhook | POST | `/webhook/wa-config` | WAHA key from Settings |
+
+**B. WAHA to n8n** (the one WhatsApp link). In WAHA, set the session webhook to the **Sales AI v3** workflow:
+- URL: `http://host.docker.internal:5678/webhook/waha-incoming` (use this when WAHA runs in Docker on the same PC; otherwise use your n8n address)
+- Event: `message` only
+- Method: POST
+
+Your Sales AI workflow keeps its own webhook path `waha-incoming`; it is unchanged. In WAHA this is set in the session config (`webhooks: [{ url, events: ["message"] }]`) or in the WAHA dashboard under the session's Webhooks.
+
+**C. n8n to WAHA** (sending): `http://host.docker.internal:3000/api/sendText` with the key from Settings. This is already inside both workflows.
+
+If a call says "n8n does not know the webhook", the workflow is not Published, or the path in `.env` differs. After editing `.env` run `docker compose up -d`.
+
+### If the AI does not answer
+Open **Settings > WhatsApp links and check > Check WhatsApp connection**. It tells you which link is missing. The usual causes:
+1. The Sales AI **v3** workflow is not Published, or the old **v2** is still Published (both use `/webhook/waha-incoming`, only one can). Unpublish v2.
+2. WAHA does not call n8n. In WAHA the session webhook must be `http://host.docker.internal:5678/webhook/waha-incoming` (WAHA in Docker) or `http://localhost:5678/webhook/waha-incoming` (WAHA directly on the PC), event `message`.
+3. The AI switch for that customer is Off in the chat header.
+4. Open n8n > the Sales AI v3 workflow > Executions. No new execution after you message = WAHA is not calling n8n (point 2). An execution with an error = open it and read the red node.
+
+While the AI writes its answer, the customer sees "typing..." in WhatsApp (nodes *Start Typing* and *Stop Typing* in the v3 workflow).
+
+## Stock upload (Stock menu)
+Upload your weekly stock file (PDF, Excel .xlsx or CSV, up to 12 MB) on the **Stock** page and choose:
+- **Add to current stock**: new vehicles are added below the existing rows; vehicles already in the sheet are skipped.
+- **Replace all stock**: the Google Sheet is cleared (header row stays) and only the new vehicles remain. You must tick a confirmation. The old rows are saved as a backup file in the `data` folder (last 5 are kept).
+
+Set up: import `n8n/stock-upload-workflow.json`, select your Google Sheets and Gemini credentials, check that *Read Existing Stock* points to your stock sheet (it uses the same sheet as the sales AI inventory tool), and Publish. The workflow reads the sheet's own column names; if the sheet has no vehicle rows yet, it uses the default list in node *Prepare Chunks* (edit it to match your sheet). Scanned (image) PDFs cannot be read: export Excel or CSV. Nothing is changed in the sheet if no vehicles are found. Path: `N8N_STOCK_UPLOAD_PATH` (default `/webhook/stock-upload`).
+
+### Stock list (view and edit the stock)
+
+Stock now has two sub-menus: **Upload stock** and **Stock list**. The list shows the Google Sheet as a table. Click any cell to change it (for example a price), use **Add vehicle** to add a row, the bin icon to remove one, then **Save changes**. Search filters by any column. Before every save the dashboard keeps a backup copy of the previous list in `data/stock-backup-*.json` (the last 5 are kept). The same workflow file provides the two webhooks: `stock-list` (GET) and `stock-save` (POST); paths `N8N_STOCK_LIST_PATH` and `N8N_STOCK_SAVE_PATH`. Import the new `n8n/stock-upload-workflow.json` (it replaces the old one: delete the old workflow first), select your Google Sheets credential in all Google Sheets nodes and Publish.
+
+### Sales AI behaviour (workflow v4)
+
+- Prices are mentioned only when the customer asks about price.
+- When a customer names a price, says a competitor is cheaper by an amount or asks for a discount, the AI says the offer was sent to management and does not ask permission.
+- Dealers asking for dealer prices get a clear yes and an invitation to contact you for a better price.
+- Payment methods stated: bank wire transfer, credit card and PayPal.
+- Alerts to you have a quiet period per kind (table `chat_alerts`): the same kind for the same customer is sent only once per period (3 to 72 hours). Small talk no longer creates alerts.
+- Website: set `COMPANY_WEBSITE` at the top of node *Strategy Picker*. While it is empty the AI gives the LinkedIn company page when asked for a website.
+
+## Deleting a chat
+Open a chat and press the bin icon. It deletes the messages, the AI's chat memory and the saved customer profile (the AI forgets the customer completely). A customer who opted out keeps only the opt-out flag. Requires the updated *WhatsApp dashboard API* workflow (webhook `wa-delete`, `N8N_WA_DELETE_PATH`).
+
+## Sales AI improvements in this version
+Found by testing the chat: mid-sentence line breaks removed; no greeting in every reply; "other dealers are cheaper" is now a price objection (not a trust question); "not interested" always asks why and alerts you; the AI no longer invents management decisions, real-time facts (weather) or wholesale programs; unrealistic offers (like 8000 for a 36,900 vehicle) are answered plainly with cheaper options instead of being "submitted to management"; photos requests alert you; next steps are explained; the Honda Fit question no longer overwrites the customer's wanted vehicle; the same alert is sent at most once per 6 hours per customer; if a customer sends messages while the AI is writing, only one combined answer is sent. Company links are in the Brain prompt (and in `n8n/company-links.md`).
+
+
+## Japan price (CNF) calculator
+
+Menu **Japan price (CNF)**. It follows the notebook pages step by step:
+
+1. Base price in yen.
+2. Auction fee (40,000 yen by default, changeable per vehicle).
+3. Team fee (also called supplier or partner fee), worked out from the base price with the fee table: up to 0.5 million yen 60,000; 0.5 to 1 million 80,000; 1 to 2 million 120,000; 2 to 3 million 150,000; 3 to 4 million 6% of the base price; 4 to 5 million 7.5%; above 5 million 10%. The table can be edited and saved on the screen; a base price exactly on a limit uses the lower row.
+4. Freight: type the vehicle name and model (and year) and press **Find size**. The size comes from a web search and can be changed. mm are converted to metres, length x width x height gives the m³, times 180 USD per m³ (changeable) gives the freight in USD, which is converted to yen with today's USD to yen rate.
+5. Total in yen (base + auction + team + freight) is converted back to USD, your profit % is added, and the result is the CNF price in USD.
+
+The calculation runs in the browser, so it updates as you type. n8n is only used for two lookups: today's USD to yen rate (free public sources, no key) and the vehicle size (Serper key from Settings, Gemini). Import `n8n/cnf-lookup-workflow.json`, select your Gemini credential in *Gemini - Dimensions* and Publish. Paths: `N8N_CNF_RATE_PATH` and `N8N_CNF_DIMENSIONS_PATH`.
+
+How the size is checked: a number is kept only if it really appears in the search results, and the result is marked "Confirmed" only when two different websites give the same size. Otherwise the screen asks you to check it. Other sizes found (older or other versions) are shown as buttons.
+
+## Social media search (SearXNG)
+
+Find customers has two more pages: **Social media search** (pick country, vehicles from your stock, platforms and how
+recent the posts must be) and **Social media leads** (the saved list with post link and post date).
+The search runs in n8n (`n8n/social-leads-workflow.json`) through a free SearXNG search engine on your PC
+(folder `searxng`, step-by-step guide in `searxng/README.md`). Leads are saved to the tab `Social leads` of the
+"Jamaica Dealers" spreadsheet (header line in `n8n/social-leads-headers.csv`). Settings: `SEARXNG_URL`,
+`N8N_SOCIAL_RUN_PATH`, `N8N_SOCIAL_LEADS_PATH` in `.env`.
+Facebook and Instagram are never opened directly: only what the search engine already shows is used,
+and many posts show no date there, those are marked "Not shown".

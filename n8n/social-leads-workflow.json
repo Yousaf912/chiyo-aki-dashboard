@@ -1,0 +1,531 @@
+{
+  "name": "Social media leads (SearXNG)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "social-run",
+        "responseMode": "lastNode",
+        "responseData": "firstEntryJson",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        300
+      ],
+      "id": "df6701eb-409b-59f5-8dc6-ab5ab335549c",
+      "name": "Social Run Webhook",
+      "webhookId": "30945e44-9617-52f3-8f8e-9e743352bd38"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Checks the request and makes the list of searches: one per platform, model and area.\nconst b = $json.body || {};\nconst clean = (v, n = 80) => String(v == null ? '' : v).replace(/[\\r\\n\"]+/g, ' ').replace(/\\s+/g, ' ').trim().slice(0, n);\nconst list = (v, max, n) => (Array.isArray(v) ? v : String(v || '').split(/[\\n,]+/)).map((x) => clean(x, n)).filter(Boolean).slice(0, max);\nconst stop = (error) => [{ json: { stop: true, error } }];\nconst country = clean(b.country, 60);\nconst models = list(b.models, 20, 60);\nconst areas = list(b.areas, 10, 60);\nconst platforms = list(b.platforms, 6, 20).map((p) => p.toLowerCase()).filter((p) => ['facebook', 'instagram', 'tiktok'].includes(p));\nconst sites = list(b.classifiedSites, 6, 80).map((s) => s.toLowerCase().replace(/^https?:\\/\\//, '').replace(/^www\\./, '').split('/')[0]).filter((s) => /^[a-z0-9.-]+\\.[a-z]{2,}$/.test(s));\nconst searxUrl = String(b.searxUrl || '').replace(/\\/+$/, '');\nconst maxAgeDays = [7, 14, 30, 60, 90, 180].includes(Number(b.maxAgeDays)) ? Number(b.maxAgeDays) : 30;\nif (!country) return stop('Choose a country first.');\nif (!/^https?:\\/\\//.test(searxUrl)) return stop('The SearXNG address is missing. Check SEARXNG_URL in the dashboard .env file.');\nif (!platforms.length && !sites.length) return stop('Choose at least one platform.');\nif (!models.length && !b.generalSearch) return stop('Choose at least one vehicle model, or turn on the general dealer search.');\nconst where = areas.length ? areas : [''];\nconst params = { country, areas, models, maxAgeDays, includeUndated: b.includeUndated !== false, runId: clean(b.runId, 40) || ('run-' + Date.now().toString(36)), searxUrl };\nconst q = [];\nconst domains = { facebook: 'facebook.com', instagram: 'instagram.com', tiktok: 'tiktok.com' };\nfor (const area of where) {\n  const place = (area ? area + ' ' : '') + country;\n  for (const p of platforms) {\n    for (const m of models) q.push({ q: `site:${domains[p]} \"${m}\" ${place}`, platform: p, domain: domains[p], model: m, area });\n    if (b.generalSearch !== false) q.push({ q: `site:${domains[p]} used car dealer ${place} Japan import`, platform: p, domain: domains[p], model: '', area });\n  }\n  for (const s of sites) for (const m of models) q.push({ q: `site:${s} \"${m}\" ${place}`, platform: 'site', domain: s, model: m, area });\n}\nconst cap = 120;\nconst capped = q.slice(0, cap);\nreturn capped.map((x, i) => ({ json: { ...x, params, planned: q.length, capped: q.length > cap, n: i + 1 } }));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        300
+      ],
+      "id": "4b9d9f98-1931-587d-b217-7eeb6220705c",
+      "name": "Plan Searches"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "eb4cdda2-34db-5863-9e29-4e5f1166d538",
+              "leftValue": "={{ !$json.stop }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        520,
+        300
+      ],
+      "id": "558a7f1a-d329-5d4b-a9ef-294ea194babb",
+      "name": "Plan OK?"
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { ok: false, error: $input.first().json.error || 'The request was not valid.' } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        780,
+        460
+      ],
+      "id": "d55c49cf-659f-5468-b50d-99b0a85e84bb",
+      "name": "Reply Plan Error"
+    },
+    {
+      "parameters": {
+        "batchSize": 4,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        780,
+        240
+      ],
+      "id": "d1d53f23-b412-5480-a82a-f3d9ffbf0df2",
+      "name": "Loop 4 searches at a time"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Runs 4 searches at once on your own SearXNG and keeps the raw results.\nconst out = [];\nconst http = (u, q, tr) => this.helpers.httpRequest({ method: 'GET', url: u + '/search', qs: { q, format: 'json', language: 'en', safesearch: 0, ...(tr ? { time_range: tr } : {}) }, json: true, timeout: 40000, headers: { Accept: 'application/json' } });\nconst items = $input.all();\nconst results = await Promise.all(items.map(async (it) => {\n  const d = it.json; const days = d.params.maxAgeDays;\n  const tr = days <= 7 ? 'week' : days <= 31 ? 'month' : 'year';\n  try {\n    const r = await http(d.params.searxUrl, d.q, tr);\n    const rows = (r.results || []).map((x) => ({ title: String(x.title || '').slice(0, 300), url: String(x.url || ''), content: String(x.content || '').slice(0, 800), publishedDate: x.publishedDate || x.pubdate || '', engine: x.engine || '' }));\n    return { json: { ...d, results: rows, unresponsive: (r.unresponsive_engines || []).map((e) => (Array.isArray(e) ? e.join(': ') : String(e))).slice(0, 6) } };\n  } catch (e) {\n    const code = e && (e.httpCode || e.code) ? String(e.httpCode || e.code) : '';\n    return { json: { ...d, results: [], error: (e && e.message ? e.message : 'search failed').slice(0, 200), errorCode: code } };\n  }\n}));\nawait new Promise((r) => setTimeout(r, 900));   // be gentle with the search engines\nreturn results;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1040,
+        240
+      ],
+      "id": "8eafc666-2940-5e38-a29b-7107058ccd49",
+      "name": "Search Batch"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Turns the raw search results into leads: right platform, real dealer signals, matching model, post date, no duplicates.\nconst all = $input.all().map((i) => i.json);\nif (!all.length) return [{ json: { ok: false, error: 'No searches ran.' } }];\nconst P = all[0].params;\nconst now = Date.now();\nconst failed = all.filter((x) => x.error);\nif (failed.length === all.length) {\n  const f = failed[0]; const hint = /403/.test(f.errorCode + f.error) ? ' SearXNG answered 403: the JSON format is switched off in its settings.yml (see the SearXNG setup guide).' : /ECONNREFUSED|ENOTFOUND|EAI_AGAIN|ETIMEDOUT/.test(f.errorCode + f.error) ? ' n8n cannot reach SearXNG at ' + P.searxUrl + '. Check that the SearXNG container is running and that the address works from inside n8n.' : '';\n  return [{ json: { ok: false, error: 'Every search failed (' + f.error + ').' + hint } }];\n}\nconst MAKES = new Set(['toyota', 'nissan', 'honda', 'suzuki', 'mazda', 'mitsubishi', 'subaru', 'daihatsu', 'lexus', 'isuzu', 'ford', 'bmw', 'mercedes', 'benz', 'audi', 'volkswagen', 'hyundai', 'kia', 'jetour', 'chery', 'byd', 'mg', 'geely', 'changan', 'haval', 'gwm', 'tesla', 'jeep', 'volvo', 'peugeot', 'renault']);\nconst esc = (s) => s.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&');\nconst word = (text, t) => new RegExp('(^|[^a-z0-9])' + esc(t) + '([^a-z0-9]|$)').test(text);\nconst toks = (label) => { const w = String(label).toLowerCase().split(/[^a-z0-9]+/).filter(Boolean); const core = w.filter((x) => !MAKES.has(x)); return { core: core.length ? core : w, make: w.filter((x) => MAKES.has(x)) }; };\nconst CAR = /\\b(car|cars|vehicle|vehicles|auto|autos|motor|motors|import|imports|imported|dealer|dealership|sale|hybrid|jdm|suv|pickup|truck|sedan|hatchback)\\b/;\nconst SELL = /(dealer|dealership|motors?\\b|autos?\\b|auto sales|car sales|cars? for sale|importer|import(s|ed|ing)?\\b|wholesale|showroom|in stock|just arrived|new arrival|available now|trade[- ]in|financing|jdm|japan(ese)? (used )?cars?)/;\nconst PRIVATE = /(private (seller|owner)|selling my|my (car|vehicle)|one owner|by owner|owner selling)/;\nconst matchModels = (text) => P.models.filter((m) => { const t = toks(m); if (!t.core.every((x) => word(text, x))) return false; if (!CAR.test(text)) return false; const short = t.core.some((x) => x.length <= 4); return !short || !t.make.length || t.make.some((x) => word(text, x)) || SELL.test(text); });\nconst MONTH = { jan: 0, january: 0, feb: 1, february: 1, mar: 2, march: 2, apr: 3, april: 3, may: 4, jun: 5, june: 5, jul: 6, july: 6, aug: 7, august: 7, sep: 8, sept: 8, september: 8, oct: 9, october: 9, nov: 10, november: 10, dec: 11, december: 11 };\nconst UNIT = { minute: 60e3, hour: 36e5, day: 864e5, week: 6048e5, month: 2592e6, year: 31536e6 };\nfunction postDate(r, text) {\n  const ok = (d) => d instanceof Date && !isNaN(d) && d.getTime() <= now + 864e5 && d.getFullYear() >= 2005;\n  if (r.publishedDate) { const d = new Date(r.publishedDate); if (ok(d)) return { d, src: 'search engine' }; }\n  let m = text.match(/(\\d{1,3})\\s*(minute|hour|day|week|month|year)s?\\s+ago/i);\n  if (m) { const d = new Date(now - Number(m[1]) * UNIT[m[2].toLowerCase()]); if (ok(d)) return { d, src: 'text (' + m[0].toLowerCase() + ')' }; }\n  m = text.match(/\\b(\\d{4})-(\\d{2})-(\\d{2})\\b/); if (m) { const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])); if (ok(d)) return { d, src: 'text' }; }\n  m = text.match(/\\b([A-Za-z]{3,9})\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?,?\\s+(20\\d{2})\\b/); if (m && MONTH[m[1].toLowerCase()] != null) { const d = new Date(Date.UTC(+m[3], MONTH[m[1].toLowerCase()], +m[2])); if (ok(d)) return { d, src: 'text' }; }\n  m = text.match(/\\b(\\d{1,2})(?:st|nd|rd|th)?\\s+([A-Za-z]{3,9})\\.?,?\\s+(20\\d{2})\\b/); if (m && MONTH[m[2].toLowerCase()] != null) { const d = new Date(Date.UTC(+m[3], MONTH[m[2].toLowerCase()], +m[1])); if (ok(d)) return { d, src: 'text' }; }\n  return null;\n}\nconst hostOf = (u) => { const m = String(u).match(/^https?:\\/\\/([^\\/?#]+)/i); return m ? m[1].toLowerCase().replace(/^(www|m|web|mbasic|touch|l|lm)\\./, '') : ''; };\nfunction leadKey(u) {\n  const m = String(u).match(/^https?:\\/\\/([^\\/?#]+)([^?#]*)\\??([^#]*)/i); if (!m) return String(u).toLowerCase();\n  const host = m[1].toLowerCase().replace(/^(www|m|web|mbasic|touch|l|lm)\\./, ''); const path = m[2].replace(/\\/+$/, '').toLowerCase();\n  const q = m[3].split('&').filter((p) => p && !/^(utm_|fbclid|__cft__|__tn__|mibextid|igsh|igshid|is_from_webapp|sender_device|_r|_t|refsrc|ref)/i.test(p)).sort().join('&');\n  return host + path + (q ? '?' + q : '');\n}\nconst SKIP_FB = new Set(['groups', 'marketplace', 'watch', 'photo', 'photos', 'posts', 'permalink.php', 'story.php', 'reel', 'reels', 'videos', 'events', 'hashtag', 'share', 'people', 'public', 'login', 'profile.php', 'pages', 'p']);\nfunction profileOf(platform, url) {\n  const m = String(url).match(/^https?:\\/\\/[^\\/]+\\/([^\\/?#]+)(?:\\/([^\\/?#]+))?/i); if (!m) return '';\n  const a = decodeURIComponent(m[1]);\n  if (platform === 'facebook') { if (a === 'profile.php') { const id = String(url).match(/[?&]id=(\\d+)/); return id ? 'https://www.facebook.com/profile.php?id=' + id[1] : ''; } if (a === 'pages' && m[2]) return 'https://www.facebook.com/pages/' + m[2]; return SKIP_FB.has(a.toLowerCase()) ? '' : 'https://www.facebook.com/' + a; }\n  if (platform === 'instagram') return ['p', 'reel', 'reels', 'explore', 'stories', 'tv', 'accounts'].includes(a.toLowerCase()) ? '' : 'https://www.instagram.com/' + a + '/';\n  if (platform === 'tiktok') return a.startsWith('@') ? 'https://www.tiktok.com/' + a : '';\n  return '';\n}\nconst nameOf = (title, profile) => { let t = String(title || '').replace(/\\s*[|·•]\\s*(Facebook|Instagram|TikTok).*$/i, '').replace(/\\s+-\\s+(Posts|Photos|Videos|Reels|Home|Facebook|Instagram|TikTok).*$/i, '').replace(/\\s+on\\s+(Facebook|Instagram|TikTok)\\b.*$/i, '').replace(/\\s*\\(@[^)]+\\)\\s*.*$/, '').trim(); if (!t || t.length > 90) { const m = profile.match(/(?:facebook\\.com\\/|instagram\\.com\\/|tiktok\\.com\\/@?)([^\\/?#]+)/i); t = m ? m[1] : ''; } return t.slice(0, 90); };\nconst phoneOf = (text) => { const found = []; for (const m of text.matchAll(/(\\+?\\d[\\d\\s().-]{6,17}\\d)/g)) { const digits = m[1].replace(/\\D/g, ''); if (digits.length >= 8 && digits.length <= 15 && !/^(19|20)\\d{2}$/.test(digits) && !/^\\d{4}-\\d{2}-\\d{2}/.test(m[1])) found.push(m[1].replace(/\\s+/g, ' ').trim()); } return [...new Set(found)].slice(0, 2).join(' / '); };\nconst emailOf = (text) => { const m = text.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}/); return m ? m[0] : ''; };\n\nconst stats = { queries: all.length, failedQueries: failed.length, rawResults: 0, wrongSite: 0, notRelevant: 0, privateSellers: 0, tooOld: 0, noDateDropped: 0, duplicates: 0 };\nconst regionWords = [P.country, ...P.areas].map((x) => x.toLowerCase()).filter(Boolean);\nconst map = new Map();\nfor (const row of all) {\n  for (const r of row.results || []) {\n    stats.rawResults++;\n    const host = hostOf(r.url);\n    const platform = row.platform === 'site' ? row.domain : row.platform;\n    const dom = row.domain;\n    if (!host || !(host === dom || host.endsWith('.' + dom))) { stats.wrongSite++; continue; }\n    const text = (r.title + ' ' + r.content).toLowerCase();\n    const models = matchModels(text);\n    const sells = SELL.test(text), car = CAR.test(text);\n    if (PRIVATE.test(text) && !/(dealer|dealership|importer|showroom|motors)/.test(text)) { stats.privateSellers++; continue; }\n    let type = '';\n    if (models.length && sells) type = 'Sells this model';\n    else if (models.length) type = 'Mentions this model';\n    else if (sells && car) type = 'Might need it';\n    else { stats.notRelevant++; continue; }\n    const dt = postDate(r, r.title + ' ' + r.content);\n    const age = dt ? Math.max(0, Math.floor((now - dt.d.getTime()) / 864e5)) : null;\n    if (dt && age > P.maxAgeDays) { stats.tooOld++; continue; }\n    if (!dt && !P.includeUndated) { stats.noDateDropped++; continue; }\n    const key = leadKey(r.url);\n    const phone = phoneOf(r.title + ' ' + r.content), email = emailOf(r.title + ' ' + r.content);\n    const region = regionWords.some((w) => text.includes(w));\n    const prof = profileOf(platform, r.url);\n    const score = models.length * 3 + (sells ? 2 : 0) + (region ? 1 : 0) + (phone ? 1 : 0) + (dt ? 1 : 0) + (age != null && age <= 7 ? 2 : age != null && age <= 14 ? 1 : 0);\n    const lead = {\n      found_at: new Date(now).toISOString().slice(0, 16).replace('T', ' '), platform: platform.charAt(0).toUpperCase() + platform.slice(1),\n      page_name: nameOf(r.title, prof), profile_url: prof, post_url: r.url, post_date: dt ? dt.d.toISOString().slice(0, 10) : 'Not shown', post_age_days: age == null ? '' : age,\n      date_source: dt ? dt.src : 'none', matched_models: models.join(', '), match_type: type, country: P.country, region: row.area || '',\n      snippet: (r.content || r.title).replace(/\\s+/g, ' ').slice(0, 280), phone, email, search_query: row.q, status: 'New', run_id: P.runId, lead_key: key, _score: score + (region ? 0 : -1),\n    };\n    const old = map.get(key);\n    if (old) { stats.duplicates++; const ms = new Set([...old.matched_models.split(', ').filter(Boolean), ...models]); old.matched_models = [...ms].join(', '); if (lead._score > old._score) Object.assign(old, { ...lead, matched_models: old.matched_models }); }\n    else map.set(key, lead);\n  }\n}\nconst leads = [...map.values()].sort((a, b) => b._score - a._score);\nconst unresponsive = [...new Set(all.flatMap((x) => x.unresponsive || []))].slice(0, 8);\nreturn [{ json: { ok: true, stats: { ...stats, planned: all[0].planned, capped: !!all[0].capped, found: leads.length, dated: leads.filter((l) => l.post_date !== 'Not shown').length, undated: leads.filter((l) => l.post_date === 'Not shown').length, unresponsive }, leads } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1300,
+        340
+      ],
+      "id": "ffeadb28-4d66-563f-b697-45b85b9a88d0",
+      "name": "Collect Leads"
+    },
+    {
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "value": "1d0wnmEfGbiZjvxEBH61M7cfCKq0l--0XUiZjX_FliSk",
+          "mode": "list",
+          "cachedResultName": "Jamaica Dealers",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1d0wnmEfGbiZjvxEBH61M7cfCKq0l--0XUiZjX_FliSk/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Social leads",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1560,
+        340
+      ],
+      "id": "4e3f0ce3-2c6b-5f1c-9917-21d77e91718b",
+      "name": "Read Existing Leads",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "t4nIm7Y8mz7rsHXA",
+          "name": "Google Sheets account"
+        }
+      },
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Keeps only leads that are not already in the \"Social leads\" tab.\nconst c = $('Collect Leads').first().json;\nif (!c.ok) return [{ json: c }];\nconst first = $input.first() ? $input.first().json : {};\nif (first && first.error) {\n  const msg = typeof first.error === 'string' ? first.error : (first.error.message || JSON.stringify(first.error));\n  return [{ json: { ok: false, error: 'Could not read the \"Social leads\" tab of your Google Sheet. Create a tab with exactly that name and paste the header row from n8n/social-leads-headers.csv, then run again. (' + msg.slice(0, 160) + ')' } }];\n}\nconst have = new Set($input.all().map((i) => String((i.json || {}).lead_key || '').toLowerCase()).filter(Boolean));\nconst fresh = c.leads.filter((l) => !have.has(String(l.lead_key).toLowerCase()));\nconst rows = fresh.map(({ _score, ...r }) => r);\nreturn [{ json: { ok: true, stats: { ...c.stats, skippedExisting: c.leads.length - fresh.length, added: rows.length }, rows } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1820,
+        340
+      ],
+      "id": "4ee174d0-e519-5daf-80d8-f3adc68ca763",
+      "name": "Merge New Leads"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "882ce137-1de3-5688-81cd-f99dc1cda07f",
+              "leftValue": "={{ $json.ok === true && $json.rows.length > 0 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2080,
+        340
+      ],
+      "id": "010271d7-0d2f-5fb9-8e53-e81a9c1dde54",
+      "name": "Any New Leads?"
+    },
+    {
+      "parameters": {
+        "jsCode": "return $('Merge New Leads').first().json.rows.map((r) => ({ json: r }));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2340,
+        260
+      ],
+      "id": "0a8eb726-6e4a-5ee0-bb80-63b98e3f8bb2",
+      "name": "Rows To Write"
+    },
+    {
+      "parameters": {
+        "resource": "sheet",
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1d0wnmEfGbiZjvxEBH61M7cfCKq0l--0XUiZjX_FliSk",
+          "mode": "list",
+          "cachedResultName": "Jamaica Dealers",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1d0wnmEfGbiZjvxEBH61M7cfCKq0l--0XUiZjX_FliSk/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Social leads",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2600,
+        260
+      ],
+      "id": "8e9b1943-797e-5db5-b8a2-b59714b73825",
+      "name": "Append Leads",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "t4nIm7Y8mz7rsHXA",
+          "name": "Google Sheets account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const m = $('Merge New Leads').first().json;\nif (!m.ok) return [{ json: m }];\nconst w = $input.first() ? $input.first().json : {};\nif (w && w.error && m.rows.length) return [{ json: { ok: false, error: 'The leads were found but could not be written to the \"Social leads\" tab: ' + String(typeof w.error === 'string' ? w.error : (w.error.message || '')).slice(0, 200) } }];\nconst { rows, ...rest } = m;\nreturn [{ json: { ok: true, ...rest.stats, sample: rows.slice(0, 3).map((r) => ({ page_name: r.page_name, platform: r.platform, post_date: r.post_date, post_url: r.post_url })) } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2860,
+        340
+      ],
+      "id": "134766da-5543-57d3-ad37-7d08d9f51ba3",
+      "name": "Reply Done"
+    },
+    {
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "social-leads",
+        "responseMode": "lastNode",
+        "responseData": "firstEntryJson",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        900
+      ],
+      "id": "9f002fcc-da9b-53d2-9c01-333b0e630729",
+      "name": "Social Leads Webhook",
+      "webhookId": "23d94457-9b51-5f38-8fbd-3f95311deb02"
+    },
+    {
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "value": "1d0wnmEfGbiZjvxEBH61M7cfCKq0l--0XUiZjX_FliSk",
+          "mode": "list",
+          "cachedResultName": "Jamaica Dealers",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1d0wnmEfGbiZjvxEBH61M7cfCKq0l--0XUiZjX_FliSk/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Social leads",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        260,
+        900
+      ],
+      "id": "24d71353-7a04-54f0-bf70-16b87a53b183",
+      "name": "Read Social Leads",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "t4nIm7Y8mz7rsHXA",
+          "name": "Google Sheets account"
+        }
+      },
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all().map((i) => i.json || {});\nif (items.length === 1 && items[0].error) { const e = items[0].error; return [{ json: { ok: false, error: 'Could not read the \"Social leads\" tab: ' + String(typeof e === 'string' ? e : (e.message || '')).slice(0, 200) + '. Create a tab with that exact name and paste the header row from n8n/social-leads-headers.csv.' } }]; }\nconst s = (v) => (v == null ? '' : String(v));\nconst leads = items.filter((r) => r.post_url || r.lead_key).map((r) => ({\n  foundAt: s(r.found_at), platform: s(r.platform), pageName: s(r.page_name), profileUrl: s(r.profile_url), postUrl: s(r.post_url), postDate: s(r.post_date), ageDays: r.post_age_days === '' || r.post_age_days == null ? null : Number(r.post_age_days),\n  dateSource: s(r.date_source), models: s(r.matched_models), matchType: s(r.match_type), country: s(r.country), region: s(r.region), snippet: s(r.snippet), phone: s(r.phone), email: s(r.email), query: s(r.search_query), status: s(r.status) || 'New', runId: s(r.run_id), key: s(r.lead_key),\n}));\nleads.sort((a, b) => (b.postDate === 'Not shown' ? '' : b.postDate).localeCompare(a.postDate === 'Not shown' ? '' : a.postDate) || b.foundAt.localeCompare(a.foundAt));\nreturn [{ json: { ok: true, total: leads.length, leads } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        900
+      ],
+      "id": "6a54731d-4ec8-5c97-a207-3cbc1eb67b66",
+      "name": "Format Social Leads"
+    },
+    {
+      "parameters": {
+        "content": "## Social media leads (SearXNG)\n1. In your Google Sheet 'Jamaica Dealers' add a tab named exactly **Social leads** and paste the header row from social-leads-headers.csv.\n2. Select your Google Sheets credential in 'Read Existing Leads', 'Append Leads' and 'Read Social Leads'.\n3. SearXNG must be running (see the SearXNG setup guide). The dashboard sends its address.\n4. Publish.\nWebhooks: social-run (POST) and social-leads (GET).",
+        "height": 280,
+        "width": 560,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "291ee549-1033-5dc7-9a34-8b3320276d2a",
+      "name": "Sticky Note Social"
+    }
+  ],
+  "connections": {
+    "Social Run Webhook": {
+      "main": [
+        [
+          {
+            "node": "Plan Searches",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan Searches": {
+      "main": [
+        [
+          {
+            "node": "Plan OK?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan OK?": {
+      "main": [
+        [
+          {
+            "node": "Loop 4 searches at a time",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reply Plan Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop 4 searches at a time": {
+      "main": [
+        [
+          {
+            "node": "Collect Leads",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Search Batch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search Batch": {
+      "main": [
+        [
+          {
+            "node": "Loop 4 searches at a time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collect Leads": {
+      "main": [
+        [
+          {
+            "node": "Read Existing Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Existing Leads": {
+      "main": [
+        [
+          {
+            "node": "Merge New Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge New Leads": {
+      "main": [
+        [
+          {
+            "node": "Any New Leads?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Any New Leads?": {
+      "main": [
+        [
+          {
+            "node": "Rows To Write",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reply Done",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rows To Write": {
+      "main": [
+        [
+          {
+            "node": "Append Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append Leads": {
+      "main": [
+        [
+          {
+            "node": "Reply Done",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Social Leads Webhook": {
+      "main": [
+        [
+          {
+            "node": "Read Social Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Social Leads": {
+      "main": [
+        [
+          {
+            "node": "Format Social Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none"
+  },
+  "tags": [],
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

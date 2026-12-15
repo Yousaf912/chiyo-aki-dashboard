@@ -8,6 +8,12 @@ import FindPage from './pages/FindPage.jsx';
 import CustomersPage from './pages/CustomersPage.jsx';
 import CustomerPage from './pages/CustomerPage.jsx';
 import SettingsPage from './pages/SettingsPage.jsx';
+import WhatsAppPage from './pages/WhatsAppPage.jsx';
+import StockPage from './pages/StockPage.jsx';
+import StockListPage from './pages/StockListPage.jsx';
+import SocialSearchPage from './pages/SocialSearchPage.jsx';
+import SocialLeadsPage from './pages/SocialLeadsPage.jsx';
+import CnfPage from './pages/CnfPage.jsx';
 import { useRoute } from './lib/router.js';
 import { api } from './lib/api.js';
 import { IconMenu, IconMoon, IconSun } from './components/Icons.jsx';
@@ -15,7 +21,6 @@ import { IconMenu, IconMoon, IconSun } from './components/Icons.jsx';
 const SOON = {
   '/dashboard': 'Dashboard',
   '/facebook-reposts': 'Facebook reposts',
-  '/whatsapp-sales-ai': 'WhatsApp sales AI',
   '/add-workflow': 'Add workflow',
 };
 
@@ -57,9 +62,15 @@ export default function App() {
   if (a === 'website-data' && b === 'results' && c) page = <DealerPage key={c} id={c} tab={d || 'overview'} />;
   else if (a === 'website-data' && b === 'results') page = <ResultsPage sheetUrl={status && status.sheetUrl} />;
   else if (a === 'website-data') page = <RunPage route={route} />;
+  else if (a === 'find-customers' && b === 'social') page = <SocialSearchPage />;
+  else if (a === 'find-customers' && b === 'social-leads') page = <SocialLeadsPage />;
   else if (a === 'find-customers' && b === 'all' && c) page = <CustomerPage key={c} id={c} />;
   else if (a === 'find-customers' && b === 'all') page = <CustomersPage customersSheetUrl={status && status.customersSheetUrl} />;
   else if (a === 'find-customers') page = <FindPage serperKeySet={!status || status.serperKeySet !== false} />;
+  else if (a === 'whatsapp') page = <WhatsAppPage route={route} />;
+  else if (a === 'japan-cnf') page = <CnfPage />;
+  else if (a === 'stock' && b === 'list') page = <StockListPage />;
+  else if (a === 'stock') page = <StockPage />;
   else if (a === 'settings') page = <SettingsPage />;
   else if (SOON[route.path]) page = <ComingSoon title={SOON[route.path]} />;
   else page = <RunPage route={route} />;
@@ -82,12 +93,13 @@ export default function App() {
           </button>
           <div className="topbar-breadcrumbs" aria-label="Breadcrumb">
             <span>Workflows</span><span className="breadcrumb-separator">›</span>
-            <span>{a === 'website-data' ? 'Website data' : a === 'find-customers' ? 'Find customers' : a === 'settings' ? 'Settings' : 'Dashboard'}</span>
+            <span>{a === 'website-data' ? 'Website data' : a === 'find-customers' ? 'Find customers' : a === 'settings' ? 'Settings' : a === 'whatsapp' ? 'WhatsApp sales AI' : a === 'stock' ? 'Stock' : a === 'japan-cnf' ? 'Japan price (CNF)' : 'Dashboard'}</span>
+            {a === 'stock' && (<><span className="breadcrumb-separator">›</span><span>{b === 'list' ? 'Stock list' : 'Upload stock'}</span></>)}
             {a === 'website-data' && b === 'results' && (
               <><span className="breadcrumb-separator">›</span><span>Results</span></>
             )}
             {a === 'find-customers' && (
-              <><span className="breadcrumb-separator">›</span><span>{b === 'all' ? 'All customers' : 'Find customers'}</span></>
+              <><span className="breadcrumb-separator">›</span><span>{b === 'all' ? 'All customers' : b === 'social' ? 'Social media search' : b === 'social-leads' ? 'Social media leads' : 'Map Search'}</span></>
             )}
           </div>
           <div className="topbar-actions">
@@ -113,7 +125,7 @@ export default function App() {
             <span className="user-avatar" aria-label="Admin user">A</span>
           </div>
         </header>
-        <main className="main">{page}</main>
+        <main className={'main' + (a === 'whatsapp' ? ' wa-main' : '')}>{page}</main>
       </div>
     </div>
   );

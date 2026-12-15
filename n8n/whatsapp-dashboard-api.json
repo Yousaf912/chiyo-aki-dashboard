@@ -1,0 +1,1097 @@
+{
+  "name": "WhatsApp dashboard API",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        1400
+      ],
+      "id": "b4022fd4-22f4-5eca-bb77-df122d500da3",
+      "name": "Manual Trigger (run once)"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "CREATE TABLE IF NOT EXISTS customer_profiles (\n  customer_id TEXT PRIMARY KEY,\n  whatsapp_name TEXT,\n  customer_status TEXT DEFAULT 'new',\n  customer_type TEXT,\n  sales_stage TEXT DEFAULT 'qualification',\n  preferred_vehicle TEXT,\n  fuel_type TEXT,\n  budget_min NUMERIC,\n  budget_max NUMERIC,\n  quantity INTEGER,\n  destination_country TEXT,\n  destination_port TEXT,\n  purchase_timeline TEXT,\n  last_objection TEXT,\n  buying_signal TEXT,\n  last_customer_message TEXT,\n  last_ai_response TEXT,\n  follow_up_at TIMESTAMPTZ,\n  do_not_contact BOOLEAN DEFAULT FALSE,\n  notes TEXT,\n  created_at TIMESTAMPTZ DEFAULT NOW(),\n  updated_at TIMESTAMPTZ DEFAULT NOW(),\n  last_message_at TIMESTAMPTZ\n);\nCREATE TABLE IF NOT EXISTS chat_messages (\n  id BIGSERIAL PRIMARY KEY,\n  customer_id TEXT NOT NULL,\n  direction TEXT NOT NULL,\n  body TEXT NOT NULL,\n  wa_message_id TEXT UNIQUE,\n  status TEXT DEFAULT 'sent',\n  run_id TEXT,\n  created_at TIMESTAMPTZ DEFAULT NOW()\n);\nCREATE INDEX IF NOT EXISTS chat_messages_customer_idx ON chat_messages (customer_id, id);\nCREATE TABLE IF NOT EXISTS chat_meta (\n  customer_id TEXT PRIMARY KEY,\n  ai_enabled BOOLEAN NOT NULL DEFAULT TRUE,\n  last_read_at TIMESTAMPTZ,\n  company_name TEXT,\n  website TEXT,\n  country TEXT,\n  source_run_id TEXT,\n  whatsapp_name TEXT,\n  last_alert_reason TEXT,\n  last_alert_at TIMESTAMPTZ,\n  created_at TIMESTAMPTZ DEFAULT NOW()\n);\nCREATE TABLE IF NOT EXISTS app_settings (\n  key TEXT PRIMARY KEY,\n  value TEXT\n);\nCREATE TABLE IF NOT EXISTS chat_alerts (\n  id BIGSERIAL PRIMARY KEY,\n  customer_id TEXT NOT NULL,\n  reason_key TEXT NOT NULL,\n  reason TEXT,\n  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()\n);\nCREATE TABLE IF NOT EXISTS n8n_chat_histories (\n  id SERIAL PRIMARY KEY,\n  session_id VARCHAR(255) NOT NULL,\n  message JSONB NOT NULL\n);",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        260,
+        1400
+      ],
+      "id": "5e4212cf-4955-54a1-8674-1cbc162ae108",
+      "name": "Create chat tables",
+      "credentials": {
+        "postgres": {
+          "id": "aXaCYRIZDog3dWDg",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "wa-chats",
+        "responseMode": "lastNode",
+        "responseData": "firstEntryJson",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "eaf8dc5d-e9dd-5b69-9c17-e636a35c8524",
+      "name": "Chats Webhook",
+      "webhookId": "d23984e6-30f1-5900-aa17-21d4f8833292"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT COALESCE(json_agg(t ORDER BY t.last_at DESC NULLS LAST), '[]'::json) AS chats FROM (\n  SELECT m.customer_id AS id,\n         COALESCE(NULLIF(m.company_name, ''), NULLIF(p.whatsapp_name, ''), NULLIF(m.whatsapp_name, '')) AS name,\n         m.company_name, m.website, m.country, m.ai_enabled, m.source_run_id,\n         p.sales_stage, p.customer_status, COALESCE(p.do_not_contact, FALSE) AS do_not_contact,\n         lm.body AS last_body, lm.direction AS last_direction, lm.created_at AS last_at,\n         (SELECT COUNT(*) FROM chat_messages c WHERE c.customer_id = m.customer_id AND c.direction = 'in'\n            AND c.created_at > COALESCE(m.last_read_at, 'epoch'::timestamptz))::int AS unread\n  FROM chat_meta m\n  LEFT JOIN customer_profiles p ON p.customer_id = m.customer_id\n  LEFT JOIN LATERAL (SELECT body, direction, created_at FROM chat_messages c WHERE c.customer_id = m.customer_id ORDER BY id DESC LIMIT 1) lm ON TRUE\n) t;",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        260,
+        0
+      ],
+      "id": "65dec547-685c-5890-926a-bc0cd3dd3cde",
+      "name": "Read Chat List",
+      "credentials": {
+        "postgres": {
+          "id": "aXaCYRIZDog3dWDg",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "wa-messages",
+        "responseMode": "lastNode",
+        "responseData": "firstEntryJson",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        200
+      ],
+      "id": "2de2be92-4b19-5987-848d-0074d9b26cd8",
+      "name": "Messages Webhook",
+      "webhookId": "0b67b201-86d8-5278-9b1e-6d83d1e93585"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT\n  COALESCE((SELECT to_jsonb(x) FROM (SELECT m.customer_id AS id, m.company_name, m.website, m.country, m.ai_enabled, m.source_run_id, m.whatsapp_name\n                                     FROM chat_meta m WHERE m.customer_id = $1::text) x), '{}'::jsonb) AS meta,\n  COALESCE((SELECT to_jsonb(cp) - 'last_customer_message' - 'last_ai_response' FROM customer_profiles cp WHERE cp.customer_id = $1::text), '{}'::jsonb) AS profile,\n  COALESCE((SELECT json_agg(r ORDER BY r.id) FROM (SELECT id, direction, body, status, created_at FROM chat_messages\n            WHERE customer_id = $1::text ORDER BY id DESC LIMIT 300) r), '[]'::json) AS messages;",
+        "options": {
+          "queryReplacement": "={{ [ $json.query.customerId || '' ] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        260,
+        200
+      ],
+      "id": "5b06a3a2-3245-59d0-9102-778166dd433b",
+      "name": "Read Messages",
+      "credentials": {
+        "postgres": {
+          "id": "aXaCYRIZDog3dWDg",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "wa-ai",
+        "responseMode": "lastNode",
+        "responseData": "firstEntryJson",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        400
+      ],
+      "id": "f1af84f6-5e75-558c-b83d-6e6398b2598b",
+      "name": "AI Switch Webhook",
+      "webhookId": "ae301f04-0144-5163-a2dd-fedab956c014"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO chat_meta (customer_id, ai_enabled) VALUES ($1::text, $2::boolean)\nON CONFLICT (customer_id) DO UPDATE SET ai_enabled = EXCLUDED.ai_enabled\nRETURNING customer_id, ai_enabled;",
+        "options": {
+          "queryReplacement": "={{ [ $json.body.customerId || '', $json.body.enabled === true || $json.body.enabled === 'true' ] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        260,
+        400
+      ],
+      "id": "a484ec05-888f-55de-9c54-0517d3021e16",
+      "name": "Set AI Switch",
+      "credentials": {
+        "postgres": {
+          "id": "aXaCYRIZDog3dWDg",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "b8801147-a113-5dd7-aafd-1fcfaea55439",
+              "name": "ok",
+              "value": "={{ true }}",
+              "type": "boolean"
+            },
+            {
+              "id": "0ee25a86-8ddc-58c1-b3dc-35833e87e3d1",
+              "name": "aiEnabled",
+              "value": "={{ $json.ai_enabled }}",
+              "type": "boolean"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        520,
+        400
+      ],
+      "id": "07cd5f11-d876-58ec-bb47-6bf0d72c95e4",
+      "name": "Reply AI Switch"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "wa-read",
+        "responseMode": "lastNode",
+        "responseData": "firstEntryJson",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        600
+      ],
+      "id": "c3390ad8-9881-50c7-891d-d0cbe18e9e55",
+      "name": "Read Webhook",
+      "webhookId": "e3302709-d1ac-54e4-a549-fefb9a794913"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO chat_meta (customer_id, last_read_at) VALUES ($1::text, NOW())\nON CONFLICT (customer_id) DO UPDATE SET last_read_at = NOW()\nRETURNING customer_id;",
+        "options": {
+          "queryReplacement": "={{ [ $json.body.customerId || '' ] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        260,
+        600
+      ],
+      "id": "7817a5ad-7f38-5a7f-9aa4-f07e2e938e3d",
+      "name": "Mark Chat Read",
+      "credentials": {
+        "postgres": {
+          "id": "aXaCYRIZDog3dWDg",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f34f9bad-a39f-5c7c-9818-ca6170850a74",
+              "name": "ok",
+              "value": "={{ true }}",
+              "type": "boolean"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        520,
+        600
+      ],
+      "id": "6731fc8c-96e7-5710-86a9-5ad551bd40ee",
+      "name": "Reply Read"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "wa-delete",
+        "responseMode": "lastNode",
+        "responseData": "firstEntryJson",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        1550
+      ],
+      "id": "96b0ec25-d416-5b78-9755-8fd2f5b1b3a9",
+      "name": "Delete Webhook",
+      "webhookId": "2e018923-f137-5609-9a52-c8a1b88dc34c"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH a AS (DELETE FROM chat_messages WHERE customer_id = $1::text RETURNING 1),\nb AS (DELETE FROM n8n_chat_histories WHERE session_id = $1::text || '_v16' RETURNING 1),\nc AS (DELETE FROM customer_profiles WHERE customer_id = $1::text AND COALESCE(do_not_contact, FALSE) = FALSE RETURNING 1),\ne AS (DELETE FROM chat_alerts WHERE customer_id = $1::text RETURNING 1),\nd AS (DELETE FROM chat_meta WHERE customer_id = $1::text RETURNING 1)\nSELECT (SELECT COUNT(*) FROM a)::int AS messages, (SELECT COUNT(*) FROM b)::int AS memory, (SELECT COUNT(*) FROM c)::int AS profile;",
+        "options": {
+          "queryReplacement": "={{ [ String($json.body.customerId || '') ] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        260,
+        1550
+      ],
+      "id": "b7606437-1dfb-597a-bbb7-e7829763b773",
+      "name": "Delete Chat And Memory",
+      "credentials": {
+        "postgres": {
+          "id": "aXaCYRIZDog3dWDg",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "da01e94e-48fd-59eb-a67a-57008087f32e",
+              "name": "ok",
+              "value": "={{ true }}",
+              "type": "boolean"
+            },
+            {
+              "id": "ee49c469-1a5e-54de-a258-b929c8d3b163",
+              "name": "messages",
+              "value": "={{ $json.messages }}",
+              "type": "number"
+            },
+            {
+              "id": "2e2b003b-6428-5444-8592-a041cdeec66b",
+              "name": "memory",
+              "value": "={{ $json.memory }}",
+              "type": "number"
+            },
+            {
+              "id": "01a8f551-dc7c-570d-8927-f48604865494",
+              "name": "profileDeleted",
+              "value": "={{ $json.profile > 0 }}",
+              "type": "boolean"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        520,
+        1550
+      ],
+      "id": "c2f37281-3d19-5edf-bb9c-ad0168817589",
+      "name": "Reply Deleted"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "wa-config",
+        "responseMode": "lastNode",
+        "responseData": "firstEntryJson",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        1250
+      ],
+      "id": "45a7f683-abe6-54fc-bced-61a35ea65895",
+      "name": "Config Webhook",
+      "webhookId": "a6df8b6c-04cc-50ac-88f4-c0d7753653f6"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY, value TEXT);",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        260,
+        1250
+      ],
+      "id": "df6e1c1e-51fd-5b2a-9d25-cdce4caca3a2",
+      "name": "Ensure Settings Table",
+      "credentials": {
+        "postgres": {
+          "id": "aXaCYRIZDog3dWDg",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO app_settings (key, value) VALUES ('waha_api_key', $1::text)\nON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value\nRETURNING 1;",
+        "options": {
+          "queryReplacement": "={{ [ String($('Config Webhook').first().json.body.wahaKey || '') ] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        500,
+        1250
+      ],
+      "id": "828e20b8-9d40-5d7a-8d44-40d20cfd5907",
+      "name": "Save WAHA Key",
+      "credentials": {
+        "postgres": {
+          "id": "aXaCYRIZDog3dWDg",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "aef54bd4-813b-5438-92a3-6fc85e4e198a",
+              "name": "ok",
+              "value": "={{ true }}",
+              "type": "boolean"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        740,
+        1250
+      ],
+      "id": "c197e106-7632-57d9-a1a3-2440ed5987e3",
+      "name": "Reply Config"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "wa-send",
+        "responseMode": "lastNode",
+        "responseData": "firstEntryJson",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        900
+      ],
+      "id": "a35a8fc9-71f1-576c-bbe7-71a40c9379f7",
+      "name": "Send Webhook",
+      "webhookId": "4bb8e9a9-e1d6-5a54-8bce-eacdd7c38285"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY, value TEXT);",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        260,
+        780
+      ],
+      "id": "b75dd6b5-33ca-58ae-b323-422c45455a86",
+      "name": "Ensure Settings Table 2",
+      "credentials": {
+        "postgres": {
+          "id": "aXaCYRIZDog3dWDg",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT COALESCE((SELECT value FROM app_settings WHERE key = 'waha_api_key'), '') AS waha_api_key;",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        260,
+        900
+      ],
+      "id": "c8741b48-e8ad-5b56-87e0-312fa9487dfe",
+      "name": "Load WAHA Key",
+      "credentials": {
+        "postgres": {
+          "id": "aXaCYRIZDog3dWDg",
+          "name": "Postgres account"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "fd311db8-05dd-55e9-b25c-f76ad69d8537",
+              "name": "waha_url",
+              "value": "http://host.docker.internal:3000",
+              "type": "string"
+            },
+            {
+              "id": "1e7b06d4-7f5c-5e49-b322-aed182f001fe",
+              "name": "waha_session",
+              "value": "default",
+              "type": "string"
+            },
+            {
+              "id": "ede29850-22cd-5fd5-9135-fd7e6bc033ea",
+              "name": "waha_api_key",
+              "value": "={{ $json.waha_api_key }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        500,
+        900
+      ],
+      "id": "e5034703-4d9b-57ad-a5d7-5115aa316f09",
+      "name": "WAHA Config"
+    },
+    {
+      "parameters": {
+        "jsCode": "const toChatId = (input) => {\n  const s = String(input == null ? '' : input).trim();\n  if (/^[\\w.-]+@(c\\.us|lid)$/.test(s)) return s;\n  let d = s.replace(/\\D/g, '');\n  if (d.startsWith('00')) d = d.slice(2);\n  if (d.length === 10 && /^(876|658)/.test(d)) d = '1' + d;\n  if (d.length < 8 || d.length > 15) return null;\n  return d + '@c.us';\n};\nconst b = $('Send Webhook').first().json.body || {};\nif (!String($('WAHA Config').first().json.waha_api_key || '').trim()) return [{ json: { ok: false, error: 'The WAHA key is not set. Open Settings in the dashboard, add the WAHA API key and save.' } }];\nconst text = String(b.text == null ? '' : b.text).trim();\nconst chat = toChatId(b.customerId || b.phone);\nif (!chat) return [{ json: { ok: false, error: 'That WhatsApp number does not look right. Use the country code and digits only, for example 18761234567.' } }];\nif (!text) return [{ json: { ok: false, error: 'Write a message first.' } }];\nif (text.length > 4000) return [{ json: { ok: false, error: 'The message is too long (maximum 4000 characters).' } }];\nconst clip = (v, n) => String(v == null ? '' : v).trim().slice(0, n);\nreturn [{ json: { ok: true, chat_id: chat, text, run_id: clip(b.runId, 80), company: clip(b.name, 160), website: clip(b.website, 300), country: clip(b.country, 80) } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        740,
+        900
+      ],
+      "id": "4ea8b972-54e1-5e79-b63f-5141fc2ed487",
+      "name": "Prepare Message"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "ef03bd35-a6b4-5fe7-a521-1cc8fab1dd13",
+              "leftValue": "={{ $json.ok === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1000,
+        900
+      ],
+      "id": "9a6b0c79-4751-500a-a1ec-7527f27a432d",
+      "name": "Input OK?"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "2a1676ef-d247-530b-8020-6518e3a97803",
+              "name": "ok",
+              "value": "={{ false }}",
+              "type": "boolean"
+            },
+            {
+              "id": "8b23b5e7-1ed6-51e9-bd4c-5d299c932990",
+              "name": "error",
+              "value": "={{ $json.error }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1240,
+        1040
+      ],
+      "id": "8f2da8b0-9581-5150-840c-e27683b61b5e",
+      "name": "Reply Invalid"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT COALESCE((SELECT do_not_contact FROM customer_profiles WHERE customer_id = $1::text), FALSE) AS dnc;",
+        "options": {
+          "queryReplacement": "={{ [ $json.chat_id ] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        1240,
+        880
+      ],
+      "id": "ccb40910-bc1f-56c6-8c45-62c523c37482",
+      "name": "Check Do Not Contact",
+      "credentials": {
+        "postgres": {
+          "id": "aXaCYRIZDog3dWDg",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "73631ff5-1bec-5609-b5f1-0cdeb9594b0e",
+              "leftValue": "={{ $json.dnc !== true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1480,
+        880
+      ],
+      "id": "b4ade4cd-2485-5b65-bbfd-8615315a0b5a",
+      "name": "Allowed?"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "75fc45ff-098f-58d8-988f-fbd8c39fb551",
+              "name": "ok",
+              "value": "={{ false }}",
+              "type": "boolean"
+            },
+            {
+              "id": "73f764c5-a0ee-5127-886e-2e66ff78fbc6",
+              "name": "error",
+              "value": "This customer asked not to be contacted, so the message was not sent.",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1720,
+        1020
+      ],
+      "id": "b071253d-9344-55a0-9f6d-5c60c4ec9305",
+      "name": "Reply Blocked"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('WAHA Config').first().json.waha_url + '/api/sendText' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Api-Key",
+              "value": "={{ $('WAHA Config').first().json.waha_api_key }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ ({ session: $('WAHA Config').first().json.waha_session, chatId: $('Prepare Message').first().json.chat_id, text: $('Prepare Message').first().json.text }) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1720,
+        860
+      ],
+      "id": "3f2246f9-a7a4-5872-bf06-73c3e15e0e4b",
+      "name": "Send Through WAHA",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH m AS (\n  INSERT INTO chat_messages (customer_id, direction, body, status, run_id)\n  VALUES ($1::text, 'out', $2::text, 'sent', NULLIF($3::text, ''))\n  RETURNING id, created_at\n), meta AS (\n  INSERT INTO chat_meta (customer_id, company_name, website, country, source_run_id, last_read_at)\n  VALUES ($1::text, NULLIF($4::text, ''), NULLIF($5::text, ''), NULLIF($6::text, ''), NULLIF($3::text, ''), NOW())\n  ON CONFLICT (customer_id) DO UPDATE SET\n    company_name = COALESCE(NULLIF($4::text, ''), chat_meta.company_name),\n    website = COALESCE(NULLIF($5::text, ''), chat_meta.website),\n    country = COALESCE(NULLIF($6::text, ''), chat_meta.country),\n    source_run_id = COALESCE(NULLIF($3::text, ''), chat_meta.source_run_id),\n    last_read_at = NOW()\n  RETURNING 1\n), mem AS (\n  INSERT INTO n8n_chat_histories (session_id, message)\n  VALUES ($1::text || '_v16', jsonb_build_object('type', 'ai', 'content', $2::text, 'tool_calls', '[]'::jsonb,\n          'additional_kwargs', '{}'::jsonb, 'response_metadata', '{}'::jsonb, 'invalid_tool_calls', '[]'::jsonb))\n  RETURNING 1\n)\nSELECT id, created_at FROM m;",
+        "options": {
+          "queryReplacement": "={{ [ $('Prepare Message').first().json.chat_id, $('Prepare Message').first().json.text, $('Prepare Message').first().json.run_id, $('Prepare Message').first().json.company, $('Prepare Message').first().json.website, $('Prepare Message').first().json.country ] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        1960,
+        800
+      ],
+      "id": "44ed18d6-6b55-5113-bdfd-d0052338a1f2",
+      "name": "Save Sent Message",
+      "credentials": {
+        "postgres": {
+          "id": "aXaCYRIZDog3dWDg",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "1d36d060-3bf9-54a6-84bf-99bf83ef029f",
+              "name": "ok",
+              "value": "={{ true }}",
+              "type": "boolean"
+            },
+            {
+              "id": "67bdf198-4e8d-5ae3-9580-cdf33dcd2603",
+              "name": "customerId",
+              "value": "={{ $('Prepare Message').first().json.chat_id }}",
+              "type": "string"
+            },
+            {
+              "id": "3528deca-830b-5309-b046-40cbe605f1c8",
+              "name": "messageId",
+              "value": "={{ String($json.id) }}",
+              "type": "string"
+            },
+            {
+              "id": "e20f0085-a868-5737-aed5-398818e80fd4",
+              "name": "sentAt",
+              "value": "={{ $json.created_at }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2200,
+        800
+      ],
+      "id": "119228ec-881c-53c4-b58f-4f9d4d3cfb3c",
+      "name": "Reply Sent"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "b7585787-2077-5105-8729-5b6515c2bb8e",
+              "name": "ok",
+              "value": "={{ false }}",
+              "type": "boolean"
+            },
+            {
+              "id": "aa9face5-3fca-50bb-9469-400800f1fc8e",
+              "name": "error",
+              "value": "={{ 'WhatsApp (WAHA) could not send the message. Check that WAHA is running, the session is connected and the API key in the WAHA Config node is right. ' + ($json.error && $json.error.message ? '(' + $json.error.message + ')' : '') }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1960,
+        960
+      ],
+      "id": "8793fa19-c9cc-5b85-aab4-bdffdc5606eb",
+      "name": "Reply WAHA Error"
+    },
+    {
+      "parameters": {
+        "content": "## WhatsApp dashboard API\nThese webhooks are called by the Chiyo Aki dashboard (WhatsApp sales AI menu):\n- wa-chats (GET): list of chats\n- wa-messages (GET ?customerId=): one chat + customer profile\n- wa-send (POST): send a message through WAHA and save it\n- wa-ai (POST): switch AI replies on/off for one customer\n- wa-read (POST): mark a chat as read\n- wa-config (POST): saves the WAHA key from dashboard Settings\n- wa-delete (POST): deletes a chat and the AI memory of that customer\n\nSETUP\n1. Pick your Postgres credential in every Postgres node.\n2. Add your WAHA API key in the dashboard: Settings > WhatsApp (WAHA) key. The dashboard sends it here (wa-config) and both workflows read it. Nothing to paste in n8n.\n3. Click 'Execute workflow' on 'Manual Trigger (run once)' one time to create the tables.\n4. Click Publish.",
+        "height": 360,
+        "width": 520,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -330
+      ],
+      "id": "e0750396-50ea-5d92-8cbe-c6c43ff83c45",
+      "name": "Sticky Note"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Manual Trigger (run once)": {
+      "main": [
+        [
+          {
+            "node": "Create chat tables",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chats Webhook": {
+      "main": [
+        [
+          {
+            "node": "Read Chat List",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Messages Webhook": {
+      "main": [
+        [
+          {
+            "node": "Read Messages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Switch Webhook": {
+      "main": [
+        [
+          {
+            "node": "Set AI Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set AI Switch": {
+      "main": [
+        [
+          {
+            "node": "Reply AI Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Webhook": {
+      "main": [
+        [
+          {
+            "node": "Mark Chat Read",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Chat Read": {
+      "main": [
+        [
+          {
+            "node": "Reply Read",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delete Webhook": {
+      "main": [
+        [
+          {
+            "node": "Delete Chat And Memory",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delete Chat And Memory": {
+      "main": [
+        [
+          {
+            "node": "Reply Deleted",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config Webhook": {
+      "main": [
+        [
+          {
+            "node": "Ensure Settings Table",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ensure Settings Table": {
+      "main": [
+        [
+          {
+            "node": "Save WAHA Key",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save WAHA Key": {
+      "main": [
+        [
+          {
+            "node": "Reply Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Webhook": {
+      "main": [
+        [
+          {
+            "node": "Ensure Settings Table 2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ensure Settings Table 2": {
+      "main": [
+        [
+          {
+            "node": "Load WAHA Key",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load WAHA Key": {
+      "main": [
+        [
+          {
+            "node": "WAHA Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "WAHA Config": {
+      "main": [
+        [
+          {
+            "node": "Prepare Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Message": {
+      "main": [
+        [
+          {
+            "node": "Input OK?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Input OK?": {
+      "main": [
+        [
+          {
+            "node": "Check Do Not Contact",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reply Invalid",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Do Not Contact": {
+      "main": [
+        [
+          {
+            "node": "Allowed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Allowed?": {
+      "main": [
+        [
+          {
+            "node": "Send Through WAHA",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reply Blocked",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Through WAHA": {
+      "main": [
+        [
+          {
+            "node": "Save Sent Message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reply WAHA Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Sent Message": {
+      "main": [
+        [
+          {
+            "node": "Reply Sent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveManualExecutions": false
+  },
+  "versionId": "7d8c56ac-4906-586c-8548-88ef6160196c",
+  "meta": {},
+  "tags": []
+}

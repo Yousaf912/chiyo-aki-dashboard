@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Alert, Chip, CopyButton } from '../../components/Ui.jsx';
 import { IconExternal } from '../../components/Icons.jsx';
-import { digits, loadEdits, saveEdits } from '../../lib/format.js';
+import { loadEdits, saveEdits, formatWhen } from '../../lib/format.js';
+import { navigate } from '../../lib/router.js';
+import { phoneCandidates, toChatId, saveDraft } from '../../lib/phone.js';
 
 const PLACEHOLDER = '[ADD PRICE]';
 const MATCH = {
@@ -17,7 +19,7 @@ function PriceNotice({ text }) {
     : <Alert tone="ok">No price placeholder left. Check the text, then send.</Alert>;
 }
 
-export default function Offer({ r, id }) {
+export default function Offer({ r, id, sent }) {
   const o = r.offer || {};
   const items = Array.isArray(o.recommended_items) ? o.recommended_items : [];
   const saved = loadEdits(id);
@@ -27,9 +29,16 @@ export default function Offer({ r, id }) {
   useEffect(() => { saveEdits(id, { wa, subject, body }); }, [id, wa, subject, body]);
 
   const c = r.contacts || {};
-  const waNumber = digits((c.whatsapp || [])[0] || (c.phones || [])[0] || '');
+  const candidates = phoneCandidates(c);
+  const [phone, setPhone] = useState(candidates.length ? candidates[0].phone : '');
+  const [waError, setWaError] = useState('');
+  const chatId = toChatId(phone);
+  const openChat = () => {
+    if (!chatId) { setWaError('Enter a valid WhatsApp number with the country code, for example 18761234567.'); return; }
+    saveDraft(chatId, wa);
+    navigate('/whatsapp/chats/' + encodeURIComponent(chatId), { run: id, name: r.client || '', site: r.website || '', country: r.country || '' });
+  };
   const email = (c.emails || [])[0] || '';
-  const waLink = `https://wa.me/${waNumber}?text=${encodeURIComponent(wa)}`;
   const mailLink = `mailto:${email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
   const edited = wa !== (o.whatsapp_message || '') || subject !== (o.email_subject || '') || body !== (o.email_body || '');
   const reset = () => { setWa(o.whatsapp_message || ''); setSubject(o.email_subject || ''); setBody(o.email_body || ''); };
@@ -74,17 +83,38 @@ export default function Offer({ r, id }) {
       </section>
 
       <div className="cols">
-        <section className="card card-lg" style={{ flex: '1 1 420px' }}>
-          <div className="msg-meta"><h2>WhatsApp message</h2><span className="hint">{words} words</span></div>
-          <PriceNotice text={wa} />
-          <label htmlFor="wa" className="sr-only">WhatsApp message</label>
-          <textarea id="wa" className="input" rows={9} value={wa} onChange={(e) => setWa(e.target.value)} />
-          <div className="row-wrap">
-            <CopyButton text={wa} label="Copy message" className="btn btn-primary" />
-            <a className="btn btn-secondary" href={waLink} target="_blank" rel="noreferrer">Open WhatsApp <IconExternal size={16} /></a>
-          </div>
-          <span className="hint">{waNumber ? `Will open a chat with +${waNumber}.` : 'No WhatsApp number was found, so WhatsApp will ask you to pick a contact.'}</span>
-        </section>
+        {sent ? (
+          <section className="card card-lg" style={{ flex: '1 1 420px' }}>
+            <div className="msg-meta"><h2>WhatsApp offer</h2><Chip tone="ok">Offer sent</Chip></div>
+            <p className="text">The offer was sent on WhatsApp{sent.sentAt ? ' on ' + formatWhen(sent.sentAt) : ''}{sent.customerId ? ' to +' + sent.customerId.split('@')[0] : ''}. The conversation, and the AI replies, are in the chat.</p>
+            <div className="row-wrap"><button type="button" className="btn btn-primary" onClick={() => navigate('/whatsapp/chats/' + encodeURIComponent(sent.customerId))}>Open chat</button></div>
+          </section>
+        ) : (
+          <section className="card card-lg" style={{ flex: '1 1 420px' }}>
+            <div className="msg-meta"><h2>WhatsApp message</h2><span className="hint">{words} words</span></div>
+            <PriceNotice text={wa} />
+            <label htmlFor="wa" className="sr-only">WhatsApp message</label>
+            <textarea id="wa" className="input" rows={9} value={wa} onChange={(e) => setWa(e.target.value)} />
+            <div className="field">
+              <label htmlFor="wa-number">WhatsApp number (with country code)</label>
+              <div className="row-wrap" style={{ gap: 8 }}>
+                <input id="wa-number" className="input" style={{ flex: '1 1 200px' }} type="text" inputMode="tel" placeholder="18761234567" value={phone} onChange={(e) => { setPhone(e.target.value); setWaError(''); }} />
+                {candidates.length > 1 && (
+                  <select className="input" aria-label="Numbers found on the website" value="" onChange={(e) => { if (e.target.value) { setPhone(e.target.value); setWaError(''); } }}>
+                    <option value="">Numbers found ({candidates.length})</option>
+                    {candidates.map((x) => <option key={x.id} value={x.phone}>+{x.phone} ({x.kind})</option>)}
+                  </select>
+                )}
+              </div>
+              {waError && <span className="field-error">{waError}</span>}
+            </div>
+            <div className="row-wrap">
+              <CopyButton text={wa} label="Copy message" className="btn btn-secondary" />
+              <button type="button" className="btn btn-primary" onClick={openChat}>Open WhatsApp <IconExternal size={16} /></button>
+            </div>
+            <span className="hint">{chatId ? `Opens the chat with +${phone.replace(/\D/g, '')} here in the dashboard, with this message ready in the type bar. Press Send there.` : candidates.length ? 'Check the number above.' : 'No usable WhatsApp number was found on the website. Type the number to continue.'}</span>
+          </section>
+        )}
 
         <section className="card card-lg" style={{ flex: '1 1 420px' }}>
           <div className="msg-meta"><h2>Email</h2></div>

@@ -1,6 +1,8 @@
 // Fake n8n for testing the dashboard without n8n. Usage: PORT=5999 node test/mock-n8n.js
 const http = require('http'); const fs = require('fs'); const path = require('path');
 const demo = JSON.parse(fs.readFileSync(path.join(__dirname, '../server/demo-result.json'), 'utf8'));
+const { DemoChats } = require('../server/wa-demo');
+const wa = new DemoChats({ replyDelayMs: Number(process.env.WA_DELAY) || 1500 });
 const saved = [];
 const customers = [];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -28,6 +30,14 @@ http.createServer(async (req, res) => {
     res.setHeader('content-type', 'application/json'); return res.end(JSON.stringify({ ok: true, found: 9, added: 1, skippedExisting: 2, skippedMine: 1, searches: 4, queries: ['car dealers'] }));
   }
   if (req.url.startsWith('/webhook/customers-list')) { res.setHeader('content-type', 'application/json'); return res.end(JSON.stringify({ customers })); }
+  const j2 = (o) => { res.setHeader('content-type', 'application/json'); return res.end(JSON.stringify(o)); };
+  const u = new URL(req.url, 'http://x');
+  if (u.pathname === '/webhook/wa-chats') return j2(wa.list());
+  if (u.pathname === '/webhook/wa-messages') return j2(wa.get(u.searchParams.get('customerId') || ''));
+  if (u.pathname === '/webhook/wa-send') return j2(wa.send(JSON.parse(body || '{}')));
+  if (u.pathname === '/webhook/wa-ai') { const b = JSON.parse(body || '{}'); return j2(wa.setAi(b.customerId, b.enabled)); }
+  if (u.pathname === '/webhook/wa-config') { global.wahaKey = JSON.parse(body || '{}').wahaKey; return j2({ ok: true }); }
+  if (u.pathname === '/webhook/wa-read') { const b = JSON.parse(body || '{}'); return j2(wa.read(b.customerId)); }
   if (req.url === '/healthz') { res.setHeader('content-type','application/json'); return res.end('{"status":"ok"}'); }
   res.statusCode = 404; res.end('no');
 }).listen(process.env.PORT || 5999, () => console.log('mock n8n up'));

@@ -14,12 +14,19 @@ import { cap } from '../lib/format.js';
 export default function DealerPage({ id, tab }) {
   const [result, setResult] = useState(null);
   const [error, setError] = useState('');
+  const [sent, setSent] = useState(null);
 
   useEffect(() => {
     let alive = true;
     api.result(id).then((d) => alive && setResult(d.result)).catch((e) => alive && setError(e.message));
     return () => { alive = false; };
   }, [id]);
+
+  useEffect(() => {
+    let alive = true;
+    api.offers().then((d) => alive && setSent((d.offers || {})[id] || null)).catch(() => {});
+    return () => { alive = false; };
+  }, [id, tab]);
 
   if (error) {
     return (
@@ -66,7 +73,9 @@ export default function DealerPage({ id, tab }) {
         </div>
         <div className="row-wrap">
           <button type="button" className="btn btn-secondary" onClick={runAgain}>Run again</button>
-          <button type="button" className="btn btn-primary" onClick={() => navigate(resultPath(id, 'offer'))}>Send offer</button>
+          {sent
+            ? <><Chip tone="ok">Offer sent</Chip><button type="button" className="btn btn-primary" onClick={() => navigate('/whatsapp/chats/' + encodeURIComponent(sent.customerId))}>Open chat</button></>
+            : <button type="button" className="btn btn-primary" onClick={() => navigate(resultPath(id, 'offer'))}>Send offer</button>}
         </div>
       </div>
 
@@ -81,7 +90,7 @@ export default function DealerPage({ id, tab }) {
       {active === 'overview' && <Overview r={r} />}
       {active === 'contacts' && <Contacts r={r} />}
       {active === 'vehicles' && <Vehicles r={r} />}
-      {active === 'offer' && <Offer r={r} id={id} />}
+      {active === 'offer' && <Offer r={r} id={id} sent={sent} />}
       {active === 'warnings' && <Warnings r={r} />}
     </>
   );

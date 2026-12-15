@@ -12,6 +12,8 @@ export default function ResultsPage({ sheetUrl }) {
   const [q, setQ] = useState('');
   const [country, setCountry] = useState('');
   const [conf, setConf] = useState('');
+  const [offers, setOffers] = useState({});
+  useEffect(() => { api.offers().then((d) => setOffers(d.offers || {})).catch(() => {}); }, []);
 
   const load = async (refresh = false) => {
     setRefreshing(true); setError('');
@@ -85,7 +87,7 @@ export default function ResultsPage({ sheetUrl }) {
                   <tbody>
                     {shown.map((r) => (
                       <tr key={r.id}>
-                        <td><div className="cell-stack"><a className="cell-title" href={'#' + resultPath(r.id)}>{r.dealer}</a><span className="cell-sub">{r.domain}{r.source !== 'sheet' ? ' - saved in this app only' : ''}</span></div></td>
+                        <td><div className="cell-stack"><a className="cell-title" href={'#' + resultPath(r.id)}>{r.dealer}</a><span className="cell-sub">{r.domain}{r.source !== 'sheet' ? ' - saved in this app only' : ''}{offers[r.id] ? <> <Chip tone="ok">Offer sent</Chip></> : null}</span></div></td>
                         <td>{r.country}</td>
                         <td><Chip tone="info">{cap(r.type)}</Chip></td>
                         <td>{r.vehicles}</td>

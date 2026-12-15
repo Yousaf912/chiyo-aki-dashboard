@@ -1,0 +1,1108 @@
+{
+  "name": "Stock upload and list",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "stock-upload",
+        "responseMode": "lastNode",
+        "responseData": "firstEntryJson",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        300
+      ],
+      "id": "f9ebd0e8-07de-53f9-8bed-bc8af6da97d2",
+      "name": "Stock Upload Webhook",
+      "webhookId": "71a74913-20d8-5c3c-bad3-4bd1b148c3de"
+    },
+    {
+      "parameters": {
+        "jsCode": "const b = $json.body || {};\nconst name = String(b.filename || 'stock').slice(0, 120);\nconst ext = (name.split('.').pop() || '').toLowerCase();\nconst mode = b.mode === 'replace' ? 'replace' : b.mode === 'append' ? 'append' : '';\nif (!mode) return [{ json: { ok: false, error: 'Choose \"Replace all stock\" or \"Add to current stock\".' } }];\nif (!['pdf', 'xlsx', 'csv'].includes(ext)) return [{ json: { ok: false, error: 'Only PDF, XLSX and CSV files are supported.' } }];\nconst buf = Buffer.from(String(b.dataBase64 || ''), 'base64');\nif (!buf.length) return [{ json: { ok: false, error: 'The file is empty.' } }];\nconst mime = ext === 'pdf' ? 'application/pdf' : ext === 'csv' ? 'text/csv' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';\nconst bin = await this.helpers.prepareBinaryData(buf, name, mime);\nreturn [{ json: { ok: true, mode, filename: name, ext }, binary: { data: bin } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ],
+      "id": "9445fb10-de53-5381-ab1d-3734d72a7285",
+      "name": "Prepare File"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "fb33c95f-3d21-59e5-a6bf-71ba239fa1dc",
+                    "leftValue": "={{ $json.ok !== true }}",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "true",
+                      "singleValue": true
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "error"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "41e8a337-1360-5481-9792-ba1a60da27e3",
+                    "leftValue": "={{ $json.ext }}",
+                    "rightValue": "pdf",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "pdf"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "3f4d11af-6d33-5b3f-ac67-247ebfe04a67",
+                    "leftValue": "={{ $json.ext }}",
+                    "rightValue": "xlsx",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "xlsx"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "4695c42a-b2bd-5318-b770-daf5799bb6be",
+                    "leftValue": "={{ $json.ext }}",
+                    "rightValue": "csv",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "csv"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        480,
+        300
+      ],
+      "id": "553504c9-aed4-5b7b-87cc-804873cdee17",
+      "name": "File Type"
+    },
+    {
+      "parameters": {
+        "operation": "pdf",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1,
+      "position": [
+        740,
+        200
+      ],
+      "id": "8aefc7bf-4415-5a61-88f6-c7763f5c04d2",
+      "name": "Read PDF"
+    },
+    {
+      "parameters": {
+        "operation": "xlsx",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1,
+      "position": [
+        740,
+        340
+      ],
+      "id": "99e93f47-0473-5b2f-a8ca-6f2a6c451249",
+      "name": "Read XLSX"
+    },
+    {
+      "parameters": {
+        "operation": "csv",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1,
+      "position": [
+        740,
+        480
+      ],
+      "id": "3ccf2ec1-4524-546d-9308-8725634658bc",
+      "name": "Read CSV"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Turns the file into text pieces the AI can read (about 9000 characters each).\nconst meta = $('Prepare File').first().json;\nlet text = '';\nconst items = $input.all();\nif (items.length === 1 && typeof items[0].json.text === 'string') text = items[0].json.text;\nelse text = items.map((it) => Object.values(it.json).map((v) => String(v == null ? '' : v).trim()).join(' | ')).join('\\n');\ntext = text.replace(/\\r/g, '').replace(/[ \\t]+/g, ' ').trim();\nif (text.length < 20) return [{ json: { ok: false, error: 'No readable text found. If this PDF is a scan or a photo, export the stock as Excel or CSV instead.' } }];\nconst MAX = 9000, out = [];\nconst lines = text.split('\\n'); let cur = '';\nfor (const l of lines) { if ((cur + '\\n' + l).length > MAX && cur) { out.push(cur); cur = l; } else cur = cur ? cur + '\\n' + l : l; }\nif (cur) out.push(cur);\nif (out.length > 30) return [{ json: { ok: false, error: 'The file is too large (more than about 270,000 characters). Split it into smaller files.' } }];\nreturn out.map((chunk, i) => ({ json: { ok: true, chunk, part: i + 1, parts: out.length, mode: meta.mode, filename: meta.filename } }));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1000,
+        300
+      ],
+      "id": "d1280382-5524-56ec-87cb-9ca905d31185",
+      "name": "To Text Chunks"
+    },
+    {
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "value": "1He1WLav1mDiS-KBQxS8CYgNi2b9anRtxFxrw0Gnzns8",
+          "mode": "list",
+          "cachedResultName": "Chiyo_Aki_Inventory",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1He1WLav1mDiS-KBQxS8CYgNi2b9anRtxFxrw0Gnzns8/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1He1WLav1mDiS-KBQxS8CYgNi2b9anRtxFxrw0Gnzns8/edit#gid=0"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1240,
+        300
+      ],
+      "id": "bfccd711-66b6-595c-b4df-1ec3cfa6166e",
+      "name": "Read Existing Stock",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "t4nIm7Y8mz7rsHXA",
+          "name": "Google Sheets account"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Column names come from the sheet itself. If the sheet has no rows yet, the default list below is used.\nconst DEFAULT_COLUMNS = ['Make', 'Model', 'Year', 'Fuel', 'Transmission', 'Mileage', 'Color', 'Price', 'Status'];\nconst existing = $input.all().map((i) => i.json).filter((r) => r && Object.keys(r).length);\nconst columns = existing.length ? Object.keys(existing[0]).filter((k) => k !== 'row_number') : DEFAULT_COLUMNS;\nconst chunks = $('To Text Chunks').all();\nif (chunks.length === 1 && chunks[0].json.ok === false) return [chunks[0]];\nreturn chunks.map((c) => ({ json: { ...c.json, columns, existingCount: existing.length } }));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1480,
+        300
+      ],
+      "id": "3012dca1-a6aa-53fd-9349-69d5bb2549ce",
+      "name": "Prepare Chunks"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Stock document text (part {{ $json.part }} of {{ $json.parts }}):\n\n{{ $json.chunk }}\n\nReturn the JSON array now.",
+        "messages": {
+          "messageValues": [
+            {
+              "message": "=You convert a vehicle stock list into rows for a Google Sheet.\nUse EXACTLY these column names as keys: {{ JSON.stringify($json.columns) }}\nRules:\n- One object per vehicle. Skip titles, headers, page numbers, totals and notes.\n- Copy values exactly as written. Never invent or guess a value. If a value is missing use an empty string.\n- Price and Mileage: digits only if the column is numeric (no currency symbols or units), otherwise copy as written.\n- Year: 4 digits.\n- If a column does not exist for a detail (for example chassis number), add it to the Status/Notes column if there is one, otherwise ignore it.\n- Return ONLY a JSON array, no markdown, no explanation. Return [] if the text has no vehicles."
+            }
+          ]
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        1720,
+        300
+      ],
+      "id": "a78fc8aa-27ee-5fbb-8392-a0f3abbbaa0b",
+      "name": "Read Vehicles With AI",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-flash-lite-latest",
+        "options": {
+          "temperature": 0
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        1720,
+        520
+      ],
+      "id": "ba763c58-aecf-521b-92cc-903058ea0d3e",
+      "name": "Gemini Stock Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "gb6T5RI9lhGcL0W1",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const prep = $('Prepare Chunks').all();\nif (prep.length === 1 && prep[0].json.ok === false) return [{ json: prep[0].json }];\nconst meta = $('Prepare File').first().json;\nconst columns = prep[0].json.columns;\nconst existing = $('Read Existing Stock').all().map((i) => i.json).filter((r) => r && Object.keys(r).length);\nconst parse = (t) => { try { const s = String(t || '').replace(/```json|```/g, '').trim(); const a = JSON.parse(s.slice(s.indexOf('['), s.lastIndexOf(']') + 1)); return Array.isArray(a) ? a : []; } catch { return []; } };\nlet rows = [];\nfor (const it of $input.all()) rows = rows.concat(parse(it.json.text || it.json.output || ''));\nconst keyOf = (r) => columns.map((c) => String(r[c] == null ? '' : r[c]).toLowerCase().replace(/[^a-z0-9]/g, '')).join('|');\nconst clean = [];\nconst seen = new Set(meta.mode === 'append' ? existing.map(keyOf) : []);\nlet skipped = 0;\nfor (const r of rows) {\n  if (!r || typeof r !== 'object') continue;\n  const o = {}; for (const c of columns) o[c] = r[c] == null ? '' : r[c];\n  if (columns.every((c) => String(o[c]).trim() === '')) continue;\n  const k = keyOf(o);\n  if (seen.has(k)) { skipped++; continue; }\n  seen.add(k); clean.push(o);\n}\nif (!clean.length) return [{ json: { ok: false, error: skipped ? 'Every vehicle in this file is already in the stock sheet. Nothing was added.' : 'No vehicles were found in this file. Nothing was changed.' } }];\nreturn [{ json: { ok: true, mode: meta.mode, filename: meta.filename, rows: clean, added: clean.length, skipped, previousCount: existing.length, backup: meta.mode === 'replace' ? existing.slice(0, 5000) : [] } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2060,
+        300
+      ],
+      "id": "797c1eaa-c589-5cf4-8832-02bbd56d2489",
+      "name": "Collect Rows"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "b246dcc3-6de5-56eb-b82a-1dedb171450e",
+              "leftValue": "={{ $json.ok === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2300,
+        300
+      ],
+      "id": "287e728a-a811-55a2-aab8-7c86affaca3f",
+      "name": "Vehicles Found?"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "d8c017e0-0e46-5585-9a7a-bf70bd1f113d",
+              "leftValue": "={{ $json.mode === 'replace' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2540,
+        240
+      ],
+      "id": "00396b39-891a-585b-ac65-7d6519a35249",
+      "name": "Replace All Stock?"
+    },
+    {
+      "parameters": {
+        "resource": "sheet",
+        "operation": "clear",
+        "documentId": {
+          "__rl": true,
+          "value": "1He1WLav1mDiS-KBQxS8CYgNi2b9anRtxFxrw0Gnzns8",
+          "mode": "list",
+          "cachedResultName": "Chiyo_Aki_Inventory",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1He1WLav1mDiS-KBQxS8CYgNi2b9anRtxFxrw0Gnzns8/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1He1WLav1mDiS-KBQxS8CYgNi2b9anRtxFxrw0Gnzns8/edit#gid=0"
+        },
+        "clear": "wholeSheet",
+        "keepFirstRow": true
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2780,
+        160
+      ],
+      "id": "9e69ebe6-6592-550e-84cc-5a2fb4233c02",
+      "name": "Clear Stock Sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "t4nIm7Y8mz7rsHXA",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "return $('Collect Rows').first().json.rows.map((r) => ({ json: r }));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3020,
+        240
+      ],
+      "id": "432719c3-0029-52e4-a855-284100b33d86",
+      "name": "Rows To Write"
+    },
+    {
+      "parameters": {
+        "resource": "sheet",
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1He1WLav1mDiS-KBQxS8CYgNi2b9anRtxFxrw0Gnzns8",
+          "mode": "list",
+          "cachedResultName": "Chiyo_Aki_Inventory",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1He1WLav1mDiS-KBQxS8CYgNi2b9anRtxFxrw0Gnzns8/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1He1WLav1mDiS-KBQxS8CYgNi2b9anRtxFxrw0Gnzns8/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        3260,
+        240
+      ],
+      "id": "02aa3182-d1a4-5581-a8f4-ef8aa4a657a0",
+      "name": "Write Rows To Stock Sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "t4nIm7Y8mz7rsHXA",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const r = $('Collect Rows').first().json;\nreturn [{ json: { ok: true, mode: r.mode, filename: r.filename, added: r.added, skipped: r.skipped, previousCount: r.previousCount, backup: r.backup } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3500,
+        240
+      ],
+      "id": "cd03ff0d-30c4-5dab-b038-48b2b3843e05",
+      "name": "Reply Done"
+    },
+    {
+      "parameters": {
+        "jsCode": "const j = $input.first().json; return [{ json: { ok: false, error: j.error || 'The stock file could not be processed.' } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2540,
+        460
+      ],
+      "id": "548dd025-8f9e-5f20-8596-0d8562c32654",
+      "name": "Reply Error"
+    },
+    {
+      "parameters": {
+        "content": "## Stock upload (from the dashboard Stock page)\nThe dashboard sends a PDF, Excel or CSV stock file here.\n- Replace all stock: the Google Sheet is cleared (first row kept) and the new rows are written. The old rows are returned to the dashboard as a backup.\n- Add to current stock: new rows are added below, rows that already exist are skipped.\n\nSETUP: pick your Google Sheets and Gemini credentials, check that 'Read Existing Stock' points to your stock sheet, then Publish. Nothing is changed in the sheet if no vehicle is found in the file.\n\nIf the sheet is empty, the column names in node 'Prepare Chunks' (DEFAULT_COLUMNS) are used. Edit them to match your sheet.",
+        "height": 330,
+        "width": 560,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -120
+      ],
+      "id": "9c5e5fc6-3d80-5849-a050-52179fefbbc8",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "stock-list",
+        "responseMode": "lastNode",
+        "responseData": "firstEntryJson",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        900
+      ],
+      "id": "bed2be3f-994d-5d21-8473-86af29f43b28",
+      "name": "Stock List Webhook",
+      "webhookId": "27bed9e7-f743-58bc-a013-47c9c12c8878"
+    },
+    {
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "value": "1He1WLav1mDiS-KBQxS8CYgNi2b9anRtxFxrw0Gnzns8",
+          "mode": "list",
+          "cachedResultName": "Chiyo_Aki_Inventory",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1He1WLav1mDiS-KBQxS8CYgNi2b9anRtxFxrw0Gnzns8/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1He1WLav1mDiS-KBQxS8CYgNi2b9anRtxFxrw0Gnzns8/edit#gid=0"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        260,
+        900
+      ],
+      "id": "f8d716e6-8236-5e2e-964a-8102a4d6d201",
+      "name": "Read Stock Sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "t4nIm7Y8mz7rsHXA",
+          "name": "Google Sheets account"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Sends the sheet to the dashboard as { columns, rows }.\nconst DEFAULT_COLUMNS = ['Make', 'Model', 'Year', 'Fuel', 'Transmission', 'Mileage', 'Color', 'Price', 'Status'];\nconst items = $input.all().map((i) => i.json).filter((r) => r && Object.keys(r).length);\nconst columns = items.length ? Object.keys(items[0]).filter((k) => k !== 'row_number') : DEFAULT_COLUMNS;\nconst rows = items.map((r) => { const o = {}; for (const c of columns) o[c] = r[c] == null ? '' : String(r[c]); return o; });\nreturn [{ json: { ok: true, hasHeader: items.length > 0, columns, rows, total: rows.length } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        900
+      ],
+      "id": "60950f85-c68b-5793-a4c1-7a128347b83b",
+      "name": "Format Stock"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "stock-save",
+        "responseMode": "lastNode",
+        "responseData": "firstEntryJson",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        1300
+      ],
+      "id": "4a5ecf46-ba07-5c9b-957c-5810e00dde0c",
+      "name": "Stock Save Webhook",
+      "webhookId": "da6a27d4-5642-54cf-bb70-3b9b071bd631"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Checks what the dashboard sent before anything in the sheet is touched.\nconst b = $json.body || {};\nconst columns = Array.isArray(b.columns) ? b.columns.map((c) => String(c == null ? '' : c)).filter((c) => c.trim() !== '') : [];\nconst rows = Array.isArray(b.rows) ? b.rows : null;\nif (!columns.length || !rows) return [{ json: { ok: false, error: 'The dashboard did not send a valid table.' } }];\nif (b.hasHeader === false) return [{ json: { ok: false, error: 'The stock sheet has no column names yet. Upload a stock file first (or type the column names in row 1 of the sheet).' } }];\nif (!rows.length) return [{ json: { ok: false, error: 'Keep at least one vehicle. To empty the stock, use Upload stock > Replace all stock.' } }];\nif (rows.length > 5000) return [{ json: { ok: false, error: 'Too many rows (maximum 5000).' } }];\nconst clean = [];\nfor (const r of rows) {\n  if (!r || typeof r !== 'object') continue;\n  const o = {}; for (const c of columns) o[c] = r[c] == null ? '' : String(r[c]).slice(0, 2000);\n  if (columns.every((c) => o[c].trim() === '')) continue;\n  clean.push(o);\n}\nif (!clean.length) return [{ json: { ok: false, error: 'Every row is empty. Nothing was saved.' } }];\nreturn [{ json: { ok: true, columns, rows: clean } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        1300
+      ],
+      "id": "9ea02478-79e5-5379-99fb-d26c8f828a73",
+      "name": "Check Save"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "34377a2f-9bd0-5002-aed2-af278f0bf6cc",
+              "leftValue": "={{ $json.ok === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        520,
+        1300
+      ],
+      "id": "57fd72df-9973-52c0-97de-e31afe9c7ba6",
+      "name": "Save Valid?"
+    },
+    {
+      "parameters": {
+        "resource": "sheet",
+        "operation": "clear",
+        "documentId": {
+          "__rl": true,
+          "value": "1He1WLav1mDiS-KBQxS8CYgNi2b9anRtxFxrw0Gnzns8",
+          "mode": "list",
+          "cachedResultName": "Chiyo_Aki_Inventory",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1He1WLav1mDiS-KBQxS8CYgNi2b9anRtxFxrw0Gnzns8/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1He1WLav1mDiS-KBQxS8CYgNi2b9anRtxFxrw0Gnzns8/edit#gid=0"
+        },
+        "clear": "wholeSheet",
+        "keepFirstRow": true
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        780,
+        1240
+      ],
+      "id": "cd4c45df-25dc-5759-a56b-d4a0e27246ee",
+      "name": "Clear Sheet For Save",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "t4nIm7Y8mz7rsHXA",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "return $('Check Save').first().json.rows.map((r) => ({ json: r }));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1040,
+        1240
+      ],
+      "id": "a2c0d51f-742b-5346-8f39-831a6ae1c40e",
+      "name": "Rows To Save"
+    },
+    {
+      "parameters": {
+        "resource": "sheet",
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1He1WLav1mDiS-KBQxS8CYgNi2b9anRtxFxrw0Gnzns8",
+          "mode": "list",
+          "cachedResultName": "Chiyo_Aki_Inventory",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1He1WLav1mDiS-KBQxS8CYgNi2b9anRtxFxrw0Gnzns8/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1He1WLav1mDiS-KBQxS8CYgNi2b9anRtxFxrw0Gnzns8/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1300,
+        1240
+      ],
+      "id": "d6bb457f-6114-5fdc-87d3-30f3cc63e62e",
+      "name": "Write Saved Rows",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "t4nIm7Y8mz7rsHXA",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { ok: true, saved: $('Check Save').first().json.rows.length } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1560,
+        1240
+      ],
+      "id": "bd565252-a891-5719-a2c3-23621e2f6bbb",
+      "name": "Reply Saved"
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { ok: false, error: $input.first().json.error || 'The stock could not be saved.' } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        780,
+        1420
+      ],
+      "id": "1bf82e4e-b6da-5bf3-a673-1f67df5bd804",
+      "name": "Reply Save Error"
+    },
+    {
+      "parameters": {
+        "content": "## Stock list (dashboard Stock > Stock list)\n- stock-list (GET): sends the sheet to the dashboard.\n- stock-save (POST): the dashboard sends the whole edited table. The sheet is cleared (first row kept) and the table is written back. Before saving, the dashboard keeps a backup copy of the old table.\nPick your Google Sheets credential in 'Read Stock Sheet', 'Clear Sheet For Save' and 'Write Saved Rows'.",
+        "height": 240,
+        "width": 520,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        700
+      ],
+      "id": "f4ddcce1-f5b6-577d-97c1-b44251e0ab7c",
+      "name": "Sticky Note Stock List"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Stock Upload Webhook": {
+      "main": [
+        [
+          {
+            "node": "Prepare File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare File": {
+      "main": [
+        [
+          {
+            "node": "File Type",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "File Type": {
+      "main": [
+        [
+          {
+            "node": "Reply Error",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Read PDF",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Read XLSX",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Read CSV",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read PDF": {
+      "main": [
+        [
+          {
+            "node": "To Text Chunks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read XLSX": {
+      "main": [
+        [
+          {
+            "node": "To Text Chunks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read CSV": {
+      "main": [
+        [
+          {
+            "node": "To Text Chunks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "To Text Chunks": {
+      "main": [
+        [
+          {
+            "node": "Read Existing Stock",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Existing Stock": {
+      "main": [
+        [
+          {
+            "node": "Prepare Chunks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Chunks": {
+      "main": [
+        [
+          {
+            "node": "Read Vehicles With AI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Vehicles With AI": {
+      "main": [
+        [
+          {
+            "node": "Collect Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collect Rows": {
+      "main": [
+        [
+          {
+            "node": "Vehicles Found?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Vehicles Found?": {
+      "main": [
+        [
+          {
+            "node": "Replace All Stock?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reply Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Replace All Stock?": {
+      "main": [
+        [
+          {
+            "node": "Clear Stock Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Rows To Write",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clear Stock Sheet": {
+      "main": [
+        [
+          {
+            "node": "Rows To Write",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rows To Write": {
+      "main": [
+        [
+          {
+            "node": "Write Rows To Stock Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write Rows To Stock Sheet": {
+      "main": [
+        [
+          {
+            "node": "Reply Done",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Stock List Webhook": {
+      "main": [
+        [
+          {
+            "node": "Read Stock Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Stock Sheet": {
+      "main": [
+        [
+          {
+            "node": "Format Stock",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Stock Save Webhook": {
+      "main": [
+        [
+          {
+            "node": "Check Save",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Save": {
+      "main": [
+        [
+          {
+            "node": "Save Valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Valid?": {
+      "main": [
+        [
+          {
+            "node": "Clear Sheet For Save",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reply Save Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clear Sheet For Save": {
+      "main": [
+        [
+          {
+            "node": "Rows To Save",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rows To Save": {
+      "main": [
+        [
+          {
+            "node": "Write Saved Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write Saved Rows": {
+      "main": [
+        [
+          {
+            "node": "Reply Saved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini Stock Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Read Vehicles With AI",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none"
+  },
+  "versionId": "6e632315-651c-5002-84c1-6fc28f11fb6c",
+  "meta": {},
+  "tags": []
+}

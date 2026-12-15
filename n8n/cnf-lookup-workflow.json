@@ -1,0 +1,232 @@
+{
+  "name": "Japan CNF lookups (rate + vehicle size)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "cnf-rate",
+        "responseMode": "lastNode",
+        "responseData": "firstEntryJson",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "0079804c-3a47-599f-8bc5-23aa4a1e842e",
+      "name": "Rate Webhook",
+      "webhookId": "4773e996-3bc6-533d-b312-f216a86297c1"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Gets today's USD to yen rate from two free public sources. The second one is used only if the first fails.\nconst http = (url) => this.helpers.httpRequest({ url, json: true, timeout: 15000 });\nconst sources = [\n  { name: 'frankfurter.dev (European Central Bank)', url: 'https://api.frankfurter.dev/v1/latest?base=USD&symbols=JPY', pick: (r) => ({ rate: r && r.rates && r.rates.JPY, date: r && r.date }) },\n  { name: 'open.er-api.com', url: 'https://open.er-api.com/v6/latest/USD', pick: (r) => ({ rate: r && r.rates && r.rates.JPY, date: r && r.time_last_update_utc ? String(r.time_last_update_utc).slice(0, 16) : '' }) },\n];\nconst errors = [];\nfor (const s of sources) {\n  try {\n    const { rate, date } = s.pick(await http(s.url));\n    if (Number(rate) > 50 && Number(rate) < 400) return [{ json: { ok: true, rate: Number(rate), date: date || '', source: s.name } }];\n    errors.push(s.name + ': unexpected rate');\n  } catch (e) { errors.push(s.name + ': ' + (e.message || 'failed')); }\n}\nreturn [{ json: { ok: false, error: 'Could not get the USD to yen rate (' + errors.join('; ') + '). Type the rate yourself.' } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        0
+      ],
+      "id": "7d2dd8e0-3a61-5d99-b61e-b71cf8af3529",
+      "name": "Get USD JPY Rate"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "cnf-dimensions",
+        "responseMode": "lastNode",
+        "responseData": "firstEntryJson",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        400
+      ],
+      "id": "c515b34b-0bea-5245-81d9-d00c8618996a",
+      "name": "Dimensions Webhook",
+      "webhookId": "f1fcf392-414c-5b7f-8969-de1a4ab5eacf"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Searches the web (Serper) for the official size of the vehicle and collects what the search results say.\nconst b = $json.body || {};\nconst vehicle = String(b.vehicle || '').replace(/\\s+/g, ' ').trim().slice(0, 100);\nconst year = String(b.year || '').replace(/[^0-9]/g, '').slice(0, 4);\nconst key = String(b.serperKey || '');\nconst fail = (error) => [{ json: { ok: false, error } }];\nif (vehicle.length < 3) return fail('Type the vehicle name and model first, for example \"Toyota Aqua\".');\nif (!key) return fail('No Serper key was received. Add it in the dashboard under Settings.');\nconst v = (vehicle + ' ' + year).trim();\nconst queries = [\n  { q: v + ' overall length width height mm specifications' },\n  { q: v + ' 全長 全幅 全高 寸法 主要諸元', gl: 'jp', hl: 'ja' },\n  { q: v + ' dimensions length x width x height mm' },\n];\nconst post = (o) => this.helpers.httpRequest({ method: 'POST', url: 'https://google.serper.dev/search', headers: { 'X-API-KEY': key }, body: o, json: true, timeout: 20000 });\nconst settled = await Promise.allSettled(queries.map(post));\nconst ok = settled.filter((s) => s.status === 'fulfilled').map((s) => s.value);\nif (!ok.length) return fail('The web search failed (' + ((settled[0].reason && settled[0].reason.message) || 'no answer') + '). Check your Serper key and credits.');\nconst seen = new Set(), results = [];\nconst add = (title, snippet, url) => {\n  const link = String(url || ''); const k = link + '|' + String(snippet || '').slice(0, 60);\n  if (seen.has(k)) return; seen.add(k);\n  let domain = ''; const m = link.match(/^https?:\\/\\/(?:www\\.)?([^\\/]+)/i); if (m) domain = m[1].toLowerCase();\n  results.push({ title: String(title || '').slice(0, 160), snippet: String(snippet || '').slice(0, 500), url: link, domain });\n};\nfor (const r of ok) {\n  if (r.answerBox) add(r.answerBox.title, [r.answerBox.snippet, r.answerBox.answer].filter(Boolean).join(' '), r.answerBox.link);\n  if (r.knowledgeGraph) add(r.knowledgeGraph.title, JSON.stringify(r.knowledgeGraph.attributes || {}) + ' ' + (r.knowledgeGraph.description || ''), r.knowledgeGraph.website);\n  for (const o of (r.organic || []).slice(0, 8)) add(o.title, [o.snippet, o.attributes ? JSON.stringify(o.attributes) : ''].filter(Boolean).join(' '), o.link);\n}\nreturn [{ json: { ok: true, vehicle, year, results: results.slice(0, 26) } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        400
+      ],
+      "id": "75556444-7592-5623-81a3-313765782845",
+      "name": "Search Specs"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Pulls \"length x width x height\" numbers out of the search texts with fixed patterns (no AI involved).\nconst d = $json;\nif (!d.ok) return [{ json: d }];\nconst toMm = (s) => { const n = Number(String(s).replace(/[,\\s]/g, '').replace(/\\.(?=\\d{3}\\b)/g, '')); return Number.isFinite(n) ? n : NaN; };\nconst plausible = (L, W, H) => L >= 2500 && L <= 7500 && W >= 1300 && W <= 2300 && H >= 1100 && H <= 2600 && L > W;\nconst pats = [\n  /(\\d[\\d,.]{3,5})\\s*(?:mm)?\\s*[x×X*]\\s*(\\d[\\d,.]{3,5})\\s*(?:mm)?\\s*[x×X*]\\s*(\\d[\\d,.]{3,5})/g,\n  /全長\\D{0,8}(\\d[\\d,]{3,5}).{0,40}?全幅\\D{0,8}(\\d[\\d,]{3,5}).{0,40}?全高\\D{0,8}(\\d[\\d,]{3,5})/g,\n  /length\\D{0,18}(\\d[\\d,.]{3,5})\\s*mm.{0,80}?width\\D{0,18}(\\d[\\d,.]{3,5})\\s*mm.{0,80}?height\\D{0,18}(\\d[\\d,.]{3,5})\\s*mm/gi,\n];\nconst found = [];\nd.results.forEach((r, i) => {\n  const text = r.title + ' ' + r.snippet;\n  for (const p of pats) {\n    p.lastIndex = 0; let m;\n    while ((m = p.exec(text))) {\n      const [L, W, H] = [toMm(m[1]), toMm(m[2]), toMm(m[3])];\n      if (plausible(L, W, H)) found.push({ length_mm: L, width_mm: W, height_mm: H, source: i });\n    }\n  }\n});\nreturn [{ json: { ...d, regexCandidates: found } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        400
+      ],
+      "id": "23eb5956-b22d-5510-bade-c4454027eda5",
+      "name": "Find Size Numbers"
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $json;\nif (!d.ok) return [{ json: d }];\nconst src = d.results.map((r, i) => `[${i}] ${r.domain} | ${r.title} | ${r.snippet}`).join('\\n');\nconst prompt = [\n  'You read web search results about the size of a vehicle and report the official body dimensions.',\n  'Vehicle: ' + d.vehicle + (d.year ? ' (model year ' + d.year + ')' : ''),\n  'Rules:',\n  '- Use ONLY numbers that appear in the sources below. Never use memory and never estimate.',\n  '- Only report dimensions of THIS vehicle and the generation that matches the model year. Ignore other models, other generations and tyre, wheelbase or interior sizes.',\n  '- Overall length, overall width and overall height, in millimetres. Convert metres to millimetres only when the source states metres (4.05 m = 4050).',\n  '- Give one candidate per source that states all three numbers (copy the source number). If a source gives a range for trims, use the standard / most common trim.',\n  '- If nothing matches, return an empty list.',\n  'Return JSON only: {\"candidates\":[{\"length_mm\":0,\"width_mm\":0,\"height_mm\":0,\"source\":0,\"variant\":\"trim or generation if stated\"}]}',\n  '',\n  'Sources:', src,\n].join('\\n');\nreturn [{ json: { ...d, prompt } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        780,
+        400
+      ],
+      "id": "c10de2d6-a044-5844-8dc5-0b18062eab76",
+      "name": "Build Dimension Prompt"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googlePalmApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.ok ? JSON.stringify({ contents: [{ parts: [{ text: $json.prompt }] }], generationConfig: { temperature: 0, maxOutputTokens: 2048, responseMimeType: 'application/json' } }) : '{}' }}",
+        "options": {
+          "timeout": 90000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1040,
+        400
+      ],
+      "id": "c672102c-6aa2-53cf-9477-58070436ff4f",
+      "name": "Gemini - Dimensions",
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000,
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "gb6T5RI9lhGcL0W1",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Chooses the most trusted size. A number counts only if it really appears in the search results.\nconst d = $('Build Dimension Prompt').first().json;\nif (!d.ok) return [{ json: d }];\nconst plausible = (L, W, H) => L >= 2500 && L <= 7500 && W >= 1300 && W <= 2300 && H >= 1100 && H <= 2600 && L > W;\nconst corpus = d.results.map((r) => (r.title + ' ' + r.snippet).replace(/[,\\s]/g, '').replace(/(\\d)\\.(?=\\d{3}\\b)/g, '$1')).join(' | ');\nconst seen = (n) => corpus.includes(String(n));\nconst tokens = String(d.vehicle).toLowerCase().split(/[^a-z0-9]+/).filter((t) => t.length > 2 && !['the', 'new', 'toyota', 'nissan', 'honda', 'suzuki', 'mazda', 'mitsubishi', 'subaru', 'daihatsu', 'lexus'].includes(t));\nconst about = (i) => { const r = d.results[i]; if (!r) return false; const t = (r.title + ' ' + r.snippet).toLowerCase(); return !tokens.length || tokens.some((x) => t.includes(x)); };\nconst cands = [];\n// 1) the AI reading (checked against the texts)\ntry {\n  const res = $input.first().json || {};\n  const raw = ((((res.candidates || [])[0] || {}).content || {}).parts || []).map((p) => p.text || '').join('').trim().replace(/^```(?:json)?\\s*/i, '').replace(/```\\s*$/, '');\n  let j; try { j = JSON.parse(raw); } catch (e) { const m = raw.match(/\\{[\\s\\S]*\\}/); j = m ? JSON.parse(m[0]) : {}; }\n  for (const c of (j.candidates || [])) {\n    const L = Math.round(Number(c.length_mm)), W = Math.round(Number(c.width_mm)), H = Math.round(Number(c.height_mm)), s = Number(c.source);\n    if (plausible(L, W, H) && seen(L) && seen(W) && seen(H) && d.results[s]) cands.push({ L, W, H, s, w: 2, variant: String(c.variant || '').slice(0, 80) });\n  }\n} catch (e) { /* the AI step is optional: the pattern results below are still used */ }\n// 2) numbers found by fixed patterns, only from texts that mention the vehicle\nfor (const c of (d.regexCandidates || [])) if (about(c.source)) cands.push({ L: c.length_mm, W: c.width_mm, H: c.height_mm, s: c.source, w: 1, variant: '' });\nif (!cands.length) return [{ json: { ok: false, error: 'No reliable size was found for \"' + d.vehicle + (d.year ? ' ' + d.year : '') + '\". Check the spelling, add the model year, or type the size yourself.' } }];\nconst groups = new Map();\nfor (const c of cands) {\n  const k = c.L + 'x' + c.W + 'x' + c.H; if (!groups.has(k)) groups.set(k, { L: c.L, W: c.W, H: c.H, doms: new Map(), variant: '' });\n  const g = groups.get(k); const dom = d.results[c.s].domain || ('src' + c.s);\n  g.doms.set(dom, Math.max(g.doms.get(dom) || 0, c.w)); if (c.variant && !g.variant) g.variant = c.variant;\n  g.urls = g.urls || new Map(); if (!g.urls.has(dom)) g.urls.set(dom, { title: d.results[c.s].title, url: d.results[c.s].url, domain: dom });\n}\nconst list = [...groups.values()].map((g) => ({ ...g, score: [...g.doms.values()].reduce((a, b) => a + b, 0), count: g.doms.size })).sort((a, b) => b.score - a.score || b.count - a.count);\nconst best = list[0];\nconst confidence = best.count >= 2 ? 'high' : best.score >= 2 ? 'medium' : 'low';\nconst pickSrc = (g) => [...g.urls.values()].slice(0, 4);\nreturn [{ json: {\n  ok: true, vehicle: d.vehicle, year: d.year,\n  best: { length_mm: best.L, width_mm: best.W, height_mm: best.H, variant: best.variant, sources: pickSrc(best), agreeing_sources: best.count },\n  confidence,\n  alternatives: list.slice(1, 5).map((g) => ({ length_mm: g.L, width_mm: g.W, height_mm: g.H, variant: g.variant, agreeing_sources: g.count, sources: pickSrc(g).slice(0, 2) })),\n  note: confidence === 'high' ? 'Two or more different websites give the same size.' : 'Only one website gave this size, so please check it before you use it.',\n} }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1300,
+        400
+      ],
+      "id": "19f2a68d-5aea-5583-877b-cbd2387bb7cf",
+      "name": "Pick Dimensions"
+    },
+    {
+      "parameters": {
+        "content": "## Japan CNF calculator lookups\n- cnf-rate (GET): today's USD to yen rate from two free public sources.\n- cnf-dimensions (POST): finds length, width and height of a vehicle. Serper searches the web, fixed patterns and Gemini read the texts, and a number is kept only if it really appears in the search results and a second website agrees (confidence 'high').\nSelect your Google Gemini credential in 'Gemini - Dimensions'. The Serper key is sent by the dashboard (Settings).",
+        "height": 260,
+        "width": 560,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -300
+      ],
+      "id": "89aacb25-6278-5904-a2c5-4ed1a50aaabb",
+      "name": "Sticky Note CNF"
+    }
+  ],
+  "connections": {
+    "Rate Webhook": {
+      "main": [
+        [
+          {
+            "node": "Get USD JPY Rate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dimensions Webhook": {
+      "main": [
+        [
+          {
+            "node": "Search Specs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search Specs": {
+      "main": [
+        [
+          {
+            "node": "Find Size Numbers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Size Numbers": {
+      "main": [
+        [
+          {
+            "node": "Build Dimension Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Dimension Prompt": {
+      "main": [
+        [
+          {
+            "node": "Gemini - Dimensions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini - Dimensions": {
+      "main": [
+        [
+          {
+            "node": "Pick Dimensions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none"
+  },
+  "tags": [],
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}
