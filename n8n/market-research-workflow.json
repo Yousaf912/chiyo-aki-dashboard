@@ -1,0 +1,285 @@
+{
+  "name": "Market research (country intelligence)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "market-research",
+        "responseMode": "lastNode",
+        "responseData": "firstEntryJson",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "ffd9aa19-8049-5a31-bc28-c75c39fd3ae9",
+      "name": "Market Research Webhook",
+      "webhookId": "e1e30447-c8ee-50cf-9d16-de003e8e2185"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst OFFICIAL_EXACT = ['wto.org','worldbank.org','un.org','unctad.org','wcoomd.org','intracen.org','trade.gov','europa.eu','imf.org','oecd.org','iadb.org','caricom.org','eclac.org','cepal.org','comtrade.un.org','wits.worldbank.org','fao.org','who.int','itu.int','iea.org','cia.gov','state.gov','export.gov','investopedia.gov'];\nconst OFFICIAL_RE = [/(^|\\.)gov(\\.[a-z]{2,3})?$/, /\\.go\\.[a-z]{2}$/, /\\.gob(\\.[a-z]{2})?$/, /\\.gouv\\.[a-z]{2,3}$/, /\\.gv\\.[a-z]{2}$/, /\\.govt\\.[a-z]{2}$/, /\\.government\\./, /\\.nic\\.in$/, /\\.gov\\.in$/, /\\.mil$/];\nconst CENTRAL_BANK_RE = /(^|\\.)(centralbank|bank-of|bankof|banque-?centrale|banco-?central|bcentral)[a-z0-9-]*\\./;\nfunction domainOf(url) { const m = String(url || '').match(/^https?:\\/\\/(?:www\\.)?([^\\/:?#]+)/i); return m ? m[1].toLowerCase() : ''; }\nfunction isOfficial(domain, extra) {\n  const d = String(domain || '').toLowerCase(); if (!d) return false;\n  if ((extra || []).some((x) => d === x || d.endsWith('.' + x))) return true;\n  if (OFFICIAL_EXACT.some((x) => d === x || d.endsWith('.' + x))) return true;\n  return OFFICIAL_RE.some((r) => r.test(d)) || CENTRAL_BANK_RE.test(d);\n}\n\n// Searches the web for one topic in two rounds: (1) broad searches, official-website searches and searches in the\n// buyer's own words; (2) it finds the official websites in round 1 and searches inside those websites.\nconst b = $json.body || {};\nconst clean = (v, n) => String(v == null ? '' : v).replace(/[\\r\\n\"]+/g, ' ').replace(/\\s+/g, ' ').trim().slice(0, n);\nconst country = clean(b.country, 60), focus = clean(b.focus || 'Indian vehicles', 80);\nconst topic = clean(b.topic, 30);\nconst provider = b.provider === 'serper' ? 'serper' : 'searxng';\nconst searxUrl = String(b.searxUrl || '').replace(/\\/+$/, ''), serperKey = String(b.serperKey || '');\nconst extraOfficial = (Array.isArray(b.officialDomains) ? b.officialDomains : []).map((x) => String(x).toLowerCase().replace(/^https?:\\/\\//, '').replace(/^www\\./, '').split('/')[0]).filter(Boolean).slice(0, 10);\nconst models = (Array.isArray(b.models) ? b.models : []).map((x) => clean(x, 50)).filter(Boolean).slice(0, 6);\nconst fail = (error) => [{ json: { ok: false, error } }];\nconst TOPICS = ['import_rules', 'market', 'money_logistics', 'indian_vehicles', 'sales_strategy'];\nif (!country) return fail('Enter a country first.');\nif (!TOPICS.includes(topic)) return fail('Unknown topic \"' + topic + '\".');\nif (provider === 'searxng' && !searxUrl) return fail('No SearXNG address was received.');\nif (provider === 'serper' && !serperKey) return fail('No Serper key was received. Add it in the dashboard under Settings.');\nconst year = new Date().getFullYear();\nconst CC = { jamaica: 'jm', 'trinidad and tobago': 'tt', barbados: 'bb', bahamas: 'bs', guyana: 'gy', 'saint lucia': 'lc', grenada: 'gd', belize: 'bz', suriname: 'sr', haiti: 'ht', 'dominican republic': 'do', kenya: 'ke', tanzania: 'tz', uganda: 'ug', zambia: 'zm', zimbabwe: 'zw', malawi: 'mw', mozambique: 'mz', botswana: 'bw', namibia: 'na', 'south africa': 'za', nigeria: 'ng', ghana: 'gh', 'sierra leone': 'sl', liberia: 'lr', gambia: 'gm', ethiopia: 'et', sudan: 'sd', pakistan: 'pk', bangladesh: 'bd', 'sri lanka': 'lk', nepal: 'np', 'new zealand': 'nz', australia: 'au', fiji: 'fj', 'papua new guinea': 'pg', 'solomon islands': 'sb', vanuatu: 'vu', samoa: 'ws', tonga: 'to', mauritius: 'mu', malta: 'mt', cyprus: 'cy', ireland: 'ie', 'united kingdom': 'uk', uk: 'uk', cambodia: 'kh', myanmar: 'mm', mongolia: 'mn', philippines: 'ph', thailand: 'th', malaysia: 'my', indonesia: 'id', russia: 'ru', kazakhstan: 'kz', uzbekistan: 'uz', kyrgyzstan: 'kg', georgia: 'ge', chile: 'cl', peru: 'pe', bolivia: 'bo', paraguay: 'py', uruguay: 'uy', ecuador: 'ec', colombia: 'co', 'costa rica': 'cr', panama: 'pa', 'united arab emirates': 'ae', uae: 'ae', 'saudi arabia': 'sa', kuwait: 'kw', oman: 'om', qatar: 'qa', bahrain: 'bh', jordan: 'jo', iraq: 'iq', egypt: 'eg', angola: 'ao', rwanda: 'rw', 'dr congo': 'cd', cameroon: 'cm', senegal: 'sn', 'cote d\\'ivoire': 'ci', 'ivory coast': 'ci' };\nconst cc = CC[country.toLowerCase()] || '';\nconst C = country;\nconst M = models.length ? ' ' + models.slice(0, 3).join(' ') : '';\nconst off = cc ? ['site:gov.' + cc, 'site:go.' + cc] : [];\nconst Q = {\n  import_rules: [\n    [C + ' customs agency used vehicle import requirements', 'broad'],\n    [C + ' used motor vehicle import age limit regulation', 'broad'],\n    [C + ' motor vehicle import duty rates tax calculation', 'broad'],\n    [C + ' special consumption tax excise motor vehicles', 'broad'],\n    [C + ' vehicle import right-hand drive left-hand drive requirement', 'broad'],\n    [C + ' vehicle registration inspection after import', 'broad'],\n    [C + ' new vehicle import duty vs used vehicle import duty', 'broad'],\n    [C + ' hybrid electric vehicle import duty incentive ' + year, 'broad'],\n    [C + ' ban restriction used vehicle import notice ' + year, 'broad'],\n    [C + ' licensed motor vehicle dealer importer requirements', 'broad'],\n    ...off.map((s) => [s + ' motor vehicle import duty ' + C, 'official']),\n    ...off.map((s) => [s + ' used vehicle age import ' + C, 'official']),\n  ],\n  market: [\n    [C + ' most popular used cars imported', 'broad'],\n    [C + ' new vehicle sales statistics ' + year + ' by make', 'broad'],\n    [C + ' used car market size average price', 'broad'],\n    [C + ' top selling car brands ' + year, 'broad'],\n    [C + ' registered vehicles fleet statistics', 'broad'],\n    [C + ' taxi ride share vehicle demand hybrid fuel prices', 'broad'],\n    [C + ' used car prices classified' + M, 'broad'],\n    [C + ' car financing loans vehicle buyers', 'broad'],\n    [C + ' Japanese used car exporters to ' + C + ' competitors', 'broad'],\n    [C + ' motor vehicle dealers association', 'broad'],\n    ...off.map((s) => [s + ' vehicle registrations statistics ' + C, 'official']),\n  ],\n  money_logistics: [\n    [C + ' port of entry vehicle imports RoRo container', 'broad'],\n    [C + ' car shipping cost from Japan RoRo transit time', 'broad'],\n    [C + ' car shipping cost from India transit time', 'broad'],\n    [C + ' exchange rate currency central bank ' + year, 'broad'],\n    [C + ' import payment methods letter of credit telegraphic transfer', 'broad'],\n    [C + ' customs clearance broker process documents vehicles', 'broad'],\n    [C + ' port charges demurrage storage vehicles', 'broad'],\n    [C + ' foreign exchange rules import payment', 'broad'],\n    [C + ' interest rates inflation ' + year, 'broad'],\n    ...off.map((s) => [s + ' customs clearance procedure ' + C, 'official']),\n  ],\n  indian_vehicles: [\n    [focus + ' in ' + C + ' market', 'broad'],\n    [C + ' Indian made cars Suzuki Tata Mahindra Hyundai Kia Toyota', 'broad'],\n    [C + ' import vehicles from India right-hand drive', 'broad'],\n    ['India vehicle exports to ' + C + ' statistics', 'broad'],\n    ['Maruti Suzuki exports ' + C, 'broad'],\n    ['Tata Motors ' + C + ' dealer', 'broad'],\n    ['Mahindra ' + C + ' dealer', 'broad'],\n    [C + ' India trade agreement vehicles duty origin preferential tariff', 'broad'],\n    [C + ' new vehicle from India vs used Japanese import price', 'broad'],\n    [C + ' Indian cars spare parts reliability reviews', 'broad'],\n    ...off.map((s) => [s + ' vehicles imported from India ' + C, 'official']),\n  ],\n  sales_strategy: [\n    [C + ' car importers dealers association directory', 'broad'],\n    [C + ' used car dealers list', 'broad'],\n    [C + ' car buyers segments taxi fleet government vehicle tender', 'broad'],\n    [C + ' vehicle hire purchase financing providers', 'broad'],\n    [C + ' car expo motor show trade event ' + year, 'broad'],\n    [C + ' business culture negotiation importers payment terms', 'broad'],\n    [C + ' car sales Facebook Marketplace WhatsApp dealers', 'broad'],\n    [C + ' what customers look for when buying a used car', 'broad'],\n    [focus + ' ' + C + ' dealers', 'broad'],\n  ],\n};\nconst KEYWORDS = { import_rules: 'import duty tax vehicle age', market: 'vehicle sales used cars price', money_logistics: 'shipping port clearance payment', indian_vehicles: 'India vehicles import', sales_strategy: 'dealers importers association' };\nconst pause = () => new Promise((r) => setTimeout(r, 700));\nconst errors = [];\nasync function searchOne(q) {\n  if (provider === 'serper') {\n    const r = await this.helpers.httpRequest({ method: 'POST', url: 'https://google.serper.dev/search', headers: { 'X-API-KEY': serperKey }, body: { q, num: 10 }, json: true, timeout: 25000 });\n    return (r.organic || []).map((o) => ({ title: o.title, snippet: o.snippet, url: o.link }));\n  }\n  const r = await this.helpers.httpRequest({ url: searxUrl + '/search', qs: { q, format: 'json', language: 'en', safesearch: 0 }, json: true, timeout: 40000 });\n  return (r.results || []).map((o) => ({ title: o.title, snippet: o.content, url: o.url }));\n}\nconst seen = new Map(), all = [];\nlet nQueries = 0, nFailed = 0;\nasync function run(list) {\n  for (const [q, kind] of list) {\n    nQueries++;\n    let rs = [];\n    try { rs = await searchOne.call(this, q); } catch (e) { nFailed++; errors.push(String(e.code || e.message || e).slice(0, 120)); }\n    rs.forEach((r, i) => {\n      const url = String(r.url || ''); if (!/^https?:\\/\\//i.test(url)) return;\n      const key = url.replace(/#.*$/, '').replace(/\\/+$/, '');\n      const domain = domainOf(url);\n      let row = seen.get(key);\n      if (!row) { row = { title: clean(r.title, 200), snippet: clean(r.snippet, 600), url, domain, official: isOfficial(domain, extraOfficial), hits: 0, best: 99, kind }; seen.set(key, row); all.push(row); }\n      row.hits++; row.best = Math.min(row.best, i);\n      if (!row.snippet && r.snippet) row.snippet = clean(r.snippet, 600);\n    });\n    await pause();\n  }\n}\nconst round1 = Q[topic].slice(0, 16);\nawait run.call(this, round1);\n// Round 2: search inside the official websites found in round 1 (the part that makes the search adaptive)\nconst offCount = new Map();\nall.filter((r) => r.official).forEach((r) => offCount.set(r.domain, (offCount.get(r.domain) || 0) + r.hits));\nextraOfficial.forEach((d) => offCount.set(d, (offCount.get(d) || 0) + 1));\nconst topOff = [...offCount.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map((x) => x[0]);\nconst round2 = [];\nfor (const d of topOff) { round2.push(['site:' + d + ' ' + KEYWORDS[topic], 'official-drill']); if (topic === 'import_rules') round2.push(['site:' + d + ' motor vehicle duty rate', 'official-drill']); }\nif (all.length) await run.call(this, round2);   // if round 1 found nothing, round 2 would not either\nif (!all.length) {\n  const e = errors.join(' ');\n  const hint = /ECONNREFUSED|ENOTFOUND|EAI_AGAIN/.test(e) ? (provider === 'searxng' ? 'n8n cannot reach SearXNG at ' + searxUrl + '. Start it (docker compose up -d in the searxng folder).' : 'n8n cannot reach Serper.') : /403/.test(e) ? (provider === 'searxng' ? 'SearXNG answered 403: its JSON format is off. Use the settings.yml from the searxng folder.' : 'Serper refused the key or the credits are used up.') : 'The search engines returned nothing (' + (errors[0] || 'no error') + ').';\n  return fail('The web search found nothing. ' + hint);\n}\nreturn [{ json: { ok: true, country, focus, topic, provider, models, extraOfficial, context: String(b.context || '').slice(0, 6000), results: all, stats: { searches: nQueries, failedSearches: nFailed, rawResults: all.length, officialDomains: topOff, drilled: topOff.length > 0 } } }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        0
+      ],
+      "id": "6817c5bb-b38c-509c-bdc3-1d6f5da4dcf2",
+      "name": "Search The Web"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst OFFICIAL_EXACT = ['wto.org','worldbank.org','un.org','unctad.org','wcoomd.org','intracen.org','trade.gov','europa.eu','imf.org','oecd.org','iadb.org','caricom.org','eclac.org','cepal.org','comtrade.un.org','wits.worldbank.org','fao.org','who.int','itu.int','iea.org','cia.gov','state.gov','export.gov','investopedia.gov'];\nconst OFFICIAL_RE = [/(^|\\.)gov(\\.[a-z]{2,3})?$/, /\\.go\\.[a-z]{2}$/, /\\.gob(\\.[a-z]{2})?$/, /\\.gouv\\.[a-z]{2,3}$/, /\\.gv\\.[a-z]{2}$/, /\\.govt\\.[a-z]{2}$/, /\\.government\\./, /\\.nic\\.in$/, /\\.gov\\.in$/, /\\.mil$/];\nconst CENTRAL_BANK_RE = /(^|\\.)(centralbank|bank-of|bankof|banque-?centrale|banco-?central|bcentral)[a-z0-9-]*\\./;\nfunction domainOf(url) { const m = String(url || '').match(/^https?:\\/\\/(?:www\\.)?([^\\/:?#]+)/i); return m ? m[1].toLowerCase() : ''; }\nfunction isOfficial(domain, extra) {\n  const d = String(domain || '').toLowerCase(); if (!d) return false;\n  if ((extra || []).some((x) => d === x || d.endsWith('.' + x))) return true;\n  if (OFFICIAL_EXACT.some((x) => d === x || d.endsWith('.' + x))) return true;\n  return OFFICIAL_RE.some((r) => r.test(d)) || CENTRAL_BANK_RE.test(d);\n}\n\n// Reads the most useful pages. Official websites come first. From each page only the parts about the topic are kept.\nconst d = $json;\nif (!d.ok) return [{ json: d }];\nconst BAD = /(facebook|instagram|tiktok|youtube|youtu\\.be|twitter|x\\.com|pinterest|linkedin|reddit|quora|amazon|ebay|wikipedia)\\./;\nconst KW = { import_rules: /duty|tax|vehicle|age|year|import|rate|percent|%|engine|cc|registration|inspection|licen[cs]e|hybrid|electric|right-hand|left-hand/i,\n  market: /sales|sold|market|price|popular|brand|model|units|used|fleet|registered|demand|dealer|financ/i,\n  money_logistics: /port|shipping|freight|roro|container|day|cost|usd|us\\$|exchange|rate|payment|clearance|broker|document|charge|bank/i,\n  indian_vehicles: /india|indian|suzuki|tata|mahindra|hyundai|kia|toyota|duty|tariff|origin|export|import|right-hand|price|dealer/i,\n  sales_strategy: /dealer|importer|association|buyer|customer|fleet|tender|financ|expo|show|negotiat|payment|whatsapp|facebook/i }[d.topic] || /vehicle|import/i;\nconst rank = (r) => (r.official ? 1000 : 0) + r.hits * 12 - r.best * 2 + (r.kind === 'official-drill' ? 20 : 0) + (/\\.pdf($|\\?)/i.test(r.url) ? -400 : 0);\nconst pool = d.results.filter((r) => !BAD.test(r.domain)).sort((a, b) => rank(b) - rank(a));\nconst perDomain = new Map(), picked = [];\nconst maxOfficial = 6, maxOther = 3;\nfor (const r of pool) {\n  const isOff = r.official;\n  const nOff = picked.filter((x) => x.official).length, nOth = picked.length - nOff;\n  if (isOff ? nOff >= maxOfficial : nOth >= maxOther) continue;\n  if ((perDomain.get(r.domain) || 0) >= 2) continue;\n  if (/\\.(pdf|docx?|xlsx?|zip)($|\\?)/i.test(r.url)) continue;\n  perDomain.set(r.domain, (perDomain.get(r.domain) || 0) + 1); picked.push(r);\n}\nfunction textOf(html) {\n  return String(html || '').replace(/<(script|style|noscript|svg|nav|footer|header|form)[\\s\\S]*?<\\/\\1>/gi, ' ').replace(/<br\\s*\\/?>|<\\/(p|div|li|tr|h[1-6])>/gi, '\\n').replace(/<[^>]+>/g, ' ')\n    .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&#39;|&apos;/g, \"'\").replace(/&quot;/g, '\"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/[ \\t\\r\\f\\v]+/g, ' ').replace(/\\n\\s*\\n+/g, '\\n').trim();\n}\nfunction relevant(text, limit) {\n  if (text.length <= limit) return text;\n  const chunks = []; for (let i = 0; i < text.length; i += 500) chunks.push({ i, t: text.slice(i, i + 500) });\n  const score = (t) => ((t.match(new RegExp(KW.source, 'gi')) || []).length) + ((t.match(/\\d/g) || []).length > 3 ? 2 : 0);\n  const keep = new Set(chunks.slice(0, 2).map((c) => c.i));\n  chunks.map((c) => ({ i: c.i, s: score(c.t) })).sort((a, b) => b.s - a.s).slice(0, Math.ceil(limit / 500) - 2).forEach((c) => keep.add(c.i));\n  return chunks.filter((c) => keep.has(c.i)).map((c) => c.t).join(' ... ').slice(0, limit + 400);\n}\nconst UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';\nconst jobs = picked.map(async (r) => {\n  try {\n    const body = await this.helpers.httpRequest({ url: r.url, headers: { 'User-Agent': UA, Accept: 'text/html,application/xhtml+xml' }, timeout: 15000, json: false });\n    const t = textOf(typeof body === 'string' ? body : JSON.stringify(body));\n    if (t.length < 300) return { ...r, text: '', read: false };\n    return { ...r, text: relevant(t, r.official ? 7000 : 4500), read: true };\n  } catch (e) { return { ...r, text: '', read: false, readError: String(e.message || e).slice(0, 80) }; }\n});\nconst read = await Promise.all(jobs);\n// everything not fetched is still available as a search snippet (lower value, never \"read\")\nconst used = new Set(read.map((r) => r.url));\nconst snippets = pool.filter((r) => !used.has(r.url) && r.snippet).slice(0, 14).map((r) => ({ ...r, text: '', read: false }));\nconst sources = [...read, ...snippets].map((r, i) => ({ n: i + 1, title: r.title, url: r.url, domain: r.domain, official: r.official, read: r.read, snippet: r.snippet, text: r.text }));\nreturn [{ json: { ...d, results: undefined, sources, stats: { ...d.stats, pagesRead: read.filter((r) => r.read).length, officialPagesRead: read.filter((r) => r.read && r.official).length, officialResults: d.results.filter((r) => r.official).length } } }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        0
+      ],
+      "id": "0de48dbe-e1b4-5b9c-8ec1-a353ec820329",
+      "name": "Read Pages"
+    },
+    {
+      "parameters": {
+        "jsCode": "\n// Builds the instructions for the AI. The AI may only use the numbered sources.\nconst d = $json;\nif (!d.ok) return [{ json: d }];\nconst today = new Date().toISOString().slice(0, 10);\nconst C = d.country, F = d.focus;\nconst SPEC = {\n  import_rules: { title: 'Import rules and taxes', facts: ['Age limit for used vehicles', 'Age rule for new vehicles', 'Customs duty rate', 'Excise or special consumption tax', 'Sales tax / GCT / VAT', 'Other fees and levies', 'How the customs value is set', 'Drive side (left or right hand)', 'Who may import (licence needed?)', 'Registration and inspection', 'Banned or restricted vehicles', 'Hybrid / electric incentives', 'Recent changes (last 24 months)'],\n    sections: ['Duties and taxes', 'Vehicle conditions', 'Documents and process', 'Recent changes and warnings', 'What this means for ' + F] },\n  market: { title: 'Market and demand', facts: ['Market size (vehicles sold or registered per year)', 'Share of used imports vs new', 'Best-selling makes and models', 'Typical used-car price range', 'Main buyer groups', 'Financing available to buyers', 'Main competitors / other exporters'],\n    sections: ['What sells', 'Prices', 'Buyers', 'Competition', 'Trends', 'Gaps and opportunities for ' + F] },\n  money_logistics: { title: 'Money and logistics', facts: ['Main port(s) for vehicles', 'Shipping method and typical cost', 'Transit time', 'Currency and exchange rate', 'Common payment methods', 'Clearance process and time', 'Port charges / storage', 'Foreign exchange rules'],\n    sections: ['Shipping', 'Payment and currency', 'Clearance at the port', 'Costs that surprise buyers'] },\n  indian_vehicles: { title: 'Indian vehicles', facts: ['Indian brands and models already sold in ' + C, 'Are Indian-made vehicles right-hand drive?', 'Duty or preferential tariff for vehicles from India', 'Official distributors / dealers of Indian brands', 'Indian vs Japanese used: price position', 'Reputation (reliability, parts, warranty)', 'Export volume from India to ' + C],\n    sections: ['Presence today', 'Rules and duty for Indian-origin vehicles', 'Price position against Japanese used', 'Risks and objections', 'Best Indian models to offer'] },\n  sales_strategy: { title: 'Sales playbook', facts: ['Who to target first', 'Dealer and importer associations', 'Best channels to reach buyers', 'Payment terms normally accepted', 'Trade events'],\n    sections: ['Who to hunt', 'Where to find them', 'What to say (hooks)', 'Objections and answers', 'Payment and risk', 'First 30 days plan'] },\n}[d.topic];\nconst src = d.sources.map((s) => '[' + s.n + '] ' + (s.official ? 'OFFICIAL' : 'NOT OFFICIAL') + ' | ' + s.domain + ' | ' + s.title + '\\n' + (s.read ? s.text : (s.snippet || '(no text)'))).join('\\n\\n');\nconst prompt = [\n  'You are a market researcher helping a vehicle exporter\\'s sales representative. Today is ' + today + '.',\n  'Country: ' + C + '. The exporter ships Japanese used vehicles and wants to push ' + F + ' (main focus). Topic: ' + SPEC.title + '.',\n  '',\n  'STRICT RULES',\n  '- Every FACT must come from the numbered sources below. Cite the source numbers in \"sources\". Never use memory for facts, numbers, rates, dates or names.',\n  '- Prefer OFFICIAL sources. If an official source and an unofficial source disagree, report the official one and say so in a point.',\n  '- If the sources do not state something, do NOT guess: put it in \"gaps\" (say what is missing and who to ask).',\n  '- Copy numbers exactly as written (rates, years, percentages, prices). State the currency. If a source is old (before ' + (new Date().getFullYear() - 2) + '), say the year.',\n  '- Points of kind \"advice\" are your own sales recommendations, built on the facts. They need no source, but must follow from the facts or from the context below.',\n  '- Be specific and brief. No filler, no marketing words. Write for a sales representative who will speak to dealers.',\n  d.topic === 'sales_strategy' ? '- Use the VERIFIED CONTEXT from the other tabs below to make the advice concrete (cost, rules, Indian vehicle angle). Give hooks the rep can actually say, objection answers, and a day-by-day first-30-days plan.' : '',\n  '',\n  'Return JSON only, in this shape:',\n  '{\"summary\":\"3 to 4 sentences: the most important things a sales rep must know\",',\n  ' \"facts\":[{\"label\":\"one of the labels below\",\"value\":\"the answer with exact numbers\",\"sources\":[1]}],',\n  ' \"sections\":[{\"title\":\"one of the section titles below\",\"points\":[{\"kind\":\"fact or advice\",\"text\":\"one clear point\",\"sources\":[1]}]}],',\n  ' \"gaps\":[\"what the sources do not answer, and who to ask\"]}',\n  'Fact labels (skip a label the sources do not answer; put it in gaps): ' + JSON.stringify(SPEC.facts),\n  'Section titles: ' + JSON.stringify(SPEC.sections) + '. 2 to 6 points per section.',\n  '',\n  d.context ? 'VERIFIED CONTEXT FROM OTHER TABS (already checked, you may rely on it):\\n' + d.context + '\\n' : '',\n  d.models && d.models.length ? 'Vehicles the exporter has in stock: ' + d.models.join(', ') + '\\n' : '',\n  'SOURCES',\n  src,\n].filter(Boolean).join('\\n');\nreturn [{ json: { ...d, spec: SPEC, prompt } }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        780,
+        0
+      ],
+      "id": "04cb51e6-a10c-5ffb-87f9-0973759bec14",
+      "name": "Build Prompt"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googlePalmApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $('Build Prompt').first().json.ok ? JSON.stringify({ contents: [{ parts: [{ text: $('Build Prompt').first().json.prompt }] }], generationConfig: { temperature: 0.1, maxOutputTokens: 16384, responseMimeType: 'application/json' } }) : '{}' }}",
+        "options": {
+          "timeout": 180000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1040,
+        0
+      ],
+      "id": "30b60859-8aab-5a45-a8d6-b6224a280bab",
+      "name": "Gemini - Research",
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 4000,
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "gb6T5RI9lhGcL0W1",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "eb565d9d-e345-56d0-9534-e2a414f55ead",
+              "leftValue": "={{ !$('Build Prompt').first().json.ok || !!((((($json.candidates || [])[0] || {}).content || {}).parts || []).map((p) => p.text || '').join('').trim()) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1260,
+        0
+      ],
+      "id": "5f2b83ad-2615-5d23-8334-c9c4d216c509",
+      "name": "First Model Answered?"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googlePalmApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $('Build Prompt').first().json.ok ? JSON.stringify({ contents: [{ parts: [{ text: $('Build Prompt').first().json.prompt }] }], generationConfig: { temperature: 0.1, maxOutputTokens: 16384, responseMimeType: 'application/json' } }) : '{}' }}",
+        "options": {
+          "timeout": 180000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1480,
+        160
+      ],
+      "id": "1498d055-769d-54e9-9674-07929a758212",
+      "name": "Gemini - Research Backup",
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 4000,
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "gb6T5RI9lhGcL0W1",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst OFFICIAL_EXACT = ['wto.org','worldbank.org','un.org','unctad.org','wcoomd.org','intracen.org','trade.gov','europa.eu','imf.org','oecd.org','iadb.org','caricom.org','eclac.org','cepal.org','comtrade.un.org','wits.worldbank.org','fao.org','who.int','itu.int','iea.org','cia.gov','state.gov','export.gov','investopedia.gov'];\nconst OFFICIAL_RE = [/(^|\\.)gov(\\.[a-z]{2,3})?$/, /\\.go\\.[a-z]{2}$/, /\\.gob(\\.[a-z]{2})?$/, /\\.gouv\\.[a-z]{2,3}$/, /\\.gv\\.[a-z]{2}$/, /\\.govt\\.[a-z]{2}$/, /\\.government\\./, /\\.nic\\.in$/, /\\.gov\\.in$/, /\\.mil$/];\nconst CENTRAL_BANK_RE = /(^|\\.)(centralbank|bank-of|bankof|banque-?centrale|banco-?central|bcentral)[a-z0-9-]*\\./;\nfunction domainOf(url) { const m = String(url || '').match(/^https?:\\/\\/(?:www\\.)?([^\\/:?#]+)/i); return m ? m[1].toLowerCase() : ''; }\nfunction isOfficial(domain, extra) {\n  const d = String(domain || '').toLowerCase(); if (!d) return false;\n  if ((extra || []).some((x) => d === x || d.endsWith('.' + x))) return true;\n  if (OFFICIAL_EXACT.some((x) => d === x || d.endsWith('.' + x))) return true;\n  return OFFICIAL_RE.some((r) => r.test(d)) || CENTRAL_BANK_RE.test(d);\n}\n\n// Checks the AI answer against the sources. Code (not the AI) decides what counts as verified.\nconst d = $('Build Prompt').first().json;\nif (!d.ok) return [{ json: d }];\nconst res = $input.first().json || {};\nconst fail = (error) => [{ json: { ok: false, error } }];\nif (res.error) return fail('The AI step failed: ' + String((res.error && res.error.message) || res.error).slice(0, 200) + '. Both Gemini models failed. Check the Gemini credential in the nodes \"Gemini - Research\" and \"Gemini - Research Backup\".');\nconst raw = ((((res.candidates || [])[0] || {}).content || {}).parts || []).map((p) => p.text || '').join('').trim().replace(/^```(?:json)?\\s*/i, '').replace(/```\\s*$/, '');\nif (!raw) return fail('The AI returned nothing. Run it again.');\nlet j; try { j = JSON.parse(raw); } catch (e) { const m = raw.match(/\\{[\\s\\S]*\\}/); try { j = m ? JSON.parse(m[0]) : null; } catch (e2) { j = null; } }\nif (!j) return fail('The AI answer could not be read. Run it again.');\nconst byN = new Map(d.sources.map((s) => [s.n, s]));\nconst norm = (t) => String(t || '').toLowerCase().replace(/(\\d),(?=\\d{3}\\b)/g, '$1').replace(/\\s+/g, ' ');\nconst textOfSrc = (s) => norm((s.read ? s.text : '') + ' ' + s.title + ' ' + (s.snippet || ''));\nconst nums = (t) => [...new Set((String(t).replace(/(\\d),(?=\\d{3}\\b)/g, '$1').match(/\\d+(?:\\.\\d+)?/g) || []).filter((x) => x.length >= 2 || x.includes('.')))];\nconst used = new Set();\nfunction judge(text, ids) {\n  const list = [...new Set((Array.isArray(ids) ? ids : []).map(Number).filter((n) => byN.has(n)))];\n  if (!list.length) return null;\n  const srcs = list.map((n) => byN.get(n));\n  const corpus = srcs.map(textOfSrc).join(' | ');\n  const missing = nums(text).filter((n) => !corpus.includes(n));\n  const official = srcs.some((s) => s.official);\n  const domains = new Set(srcs.map((s) => s.domain));\n  const readCount = srcs.filter((s) => s.read).length;\n  let level = official ? (domains.size >= 2 ? 'cross_checked' : 'official') : (domains.size >= 2 ? 'two_sites' : 'one_site');\n  if (missing.length) level = 'check';\n  list.forEach((n) => used.add(n));\n  return { level, sources: list, missingNumbers: missing.slice(0, 4), officialRead: srcs.some((s) => s.official && s.read), readCount };\n}\nconst s = (v, n) => String(v == null ? '' : v).replace(/\\s+/g, ' ').trim().slice(0, n);\nconst labels = new Set(d.spec.facts);\nlet dropped = 0;\nconst facts = [];\nfor (const f of (Array.isArray(j.facts) ? j.facts : [])) {\n  if (!f || !f.value) continue;\n  const v = judge(f.label + ' ' + f.value, f.sources);\n  if (!v) { dropped++; continue; }\n  facts.push({ label: s(f.label, 120), value: s(f.value, 600), ...v });\n}\nconst sections = [];\nfor (const sec of (Array.isArray(j.sections) ? j.sections : [])) {\n  const points = [];\n  for (const p of (Array.isArray(sec.points) ? sec.points : [])) {\n    if (!p || !p.text) continue;\n    if (p.kind === 'advice') { points.push({ kind: 'advice', text: s(p.text, 700), level: 'advice', sources: [], missingNumbers: [] }); continue; }\n    const v = judge(p.text, p.sources);\n    if (!v) { dropped++; continue; }\n    points.push({ kind: 'fact', text: s(p.text, 700), ...v });\n  }\n  if (points.length) sections.push({ title: s(sec.title, 120), points });\n}\nif (!facts.length && !sections.length) return fail('The AI found no statement it could support with the sources. The search results may be poor; try again later or use another search provider.');\nconst sources = d.sources.filter((x) => used.has(x.n)).map((x) => ({ n: x.n, title: x.title, url: x.url, domain: x.domain, official: x.official, read: x.read }));\nconst all = [...facts, ...sections.flatMap((x) => x.points.filter((p) => p.kind === 'fact'))];\nconst count = (lv) => all.filter((x) => x.level === lv).length;\nconst checked = { total: all.length, crossChecked: count('cross_checked'), official: count('official'), unofficial: count('two_sites') + count('one_site'), needsCheck: count('check'), droppedWithoutSource: dropped };\nconst warnings = [];\nif (!d.stats.officialPagesRead) warnings.push('No official website could be read for this topic. Everything below comes from non-official websites. Confirm it with the official authority before you quote it to a customer.');\nelse if (checked.total && checked.unofficial / checked.total > 0.5) warnings.push('More than half of the statements rest on non-official websites. Check them against the official authority.');\nif (checked.needsCheck) warnings.push(checked.needsCheck + ' statement(s) contain a number that was not found in the source text. They are marked \"Check\".');\nreturn [{ json: { ok: true, topic: d.topic, title: d.spec.title, country: d.country, focus: d.focus, provider: d.provider, generatedAt: new Date().toISOString(),\n  summary: s(j.summary, 1200), facts, sections, gaps: (Array.isArray(j.gaps) ? j.gaps : []).map((g) => s(g, 300)).filter(Boolean).slice(0, 12),\n  sources, checked, warnings, stats: d.stats } }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1740,
+        0
+      ],
+      "id": "6358b629-0a1d-5a79-892f-32dd83adcd36",
+      "name": "Check And Rate"
+    },
+    {
+      "parameters": {
+        "content": "## Market research\nOne call = one tab (topic) for one country. The dashboard calls it once per tab.\n1. Search The Web: broad searches + searches on government sites, then it finds the official websites in the results and searches inside them.\n2. Read Pages: reads official pages first, keeps the parts about the topic.\n3. Gemini writes the tab using ONLY the numbered sources. If the first model fails or returns nothing, the backup model (gemini-flash-lite-latest) is used. Change the model names in the two Gemini nodes if you like.\n4. Check And Rate: code (not the AI) rates every statement: official + cross-checked, official, not official, or 'Check' when a number is not in the source. Statements without a source are dropped.\nSelect your Gemini credential in both Gemini nodes. Search provider (SearXNG or Serper) and keys are sent by the dashboard.",
+        "height": 300,
+        "width": 620,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -360
+      ],
+      "id": "75938afe-c5c5-54cd-b0bf-4b88b71fada0",
+      "name": "Sticky Note Market"
+    }
+  ],
+  "connections": {
+    "Market Research Webhook": {
+      "main": [
+        [
+          {
+            "node": "Search The Web",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search The Web": {
+      "main": [
+        [
+          {
+            "node": "Read Pages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Pages": {
+      "main": [
+        [
+          {
+            "node": "Build Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Prompt": {
+      "main": [
+        [
+          {
+            "node": "Gemini - Research",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini - Research": {
+      "main": [
+        [
+          {
+            "node": "First Model Answered?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "First Model Answered?": {
+      "main": [
+        [
+          {
+            "node": "Check And Rate",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Gemini - Research Backup",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini - Research Backup": {
+      "main": [
+        [
+          {
+            "node": "Check And Rate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none"
+  },
+  "tags": [],
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

@@ -18,6 +18,7 @@ const find = new Find(store, settings);
 const wa = new Whatsapp(config.dataDir, settings);
 const stock = new Stock(config.dataDir);
 const social = new (require('./social').Social)(config.dataDir);
+const market = new (require('./market').Market)(config.dataDir, settings);
 const cnf = new (require('./cnf').Cnf)(config.dataDir, settings);
 
 const MIME = {
@@ -196,6 +197,15 @@ async function api(req, res, url) {
     const body = await readBody(req, 64 * 1024).catch(() => null);
     if (!body) return send(res, 400, { error: 'Could not read the request.' });
     try { return send(res, 200, await social.start(body)); } catch (e) { return send(res, e.status || 500, { error: e.message }); }
+  }
+  if (p === '/api/market/status' && m === 'GET') return send(res, 200, market.status());
+  if (p === '/api/market/health' && m === 'GET') return send(res, 200, await market.health());
+  if (p === '/api/market/report' && m === 'GET') { try { return send(res, 200, market.report(url.searchParams.get('slug') || '')); } catch (e) { return send(res, e.status || 500, { error: e.message }); } }
+  if (p === '/api/market/report' && m === 'DELETE') { try { return send(res, 200, market.remove(url.searchParams.get('slug') || '')); } catch (e) { return send(res, e.status || 500, { error: e.message }); } }
+  if (p === '/api/market/run' && m === 'POST') {
+    const body = await readBody(req, 64 * 1024).catch(() => null);
+    if (!body) return send(res, 400, { error: 'Could not read the request.' });
+    try { return send(res, 200, await market.start(body)); } catch (e) { return send(res, e.status || 500, { error: e.message }); }
   }
   if (p === '/api/cnf/config' && m === 'GET') return send(res, 200, cnf.getConfig());
   if (p === '/api/cnf/config' && m === 'PUT') {

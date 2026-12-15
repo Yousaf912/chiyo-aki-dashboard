@@ -1,0 +1,13 @@
+# SearXNG: a free search engine that runs on your own PC.
+# Start:  docker compose up -d      Stop:  docker compose down
+services:
+  searxng:
+    image: searxng/searxng:latest
+    container_name: searxng
+    restart: unless-stopped
+    ports:
+      - "8888:8080"
+    volumes:
+      - ./settings.yml:/etc/searxng/settings.yml:ro
+    environment:
+      - SEARXNG_BASE_URL=http://localhost:8888/

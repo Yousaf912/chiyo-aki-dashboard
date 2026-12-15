@@ -23,6 +23,7 @@ module.exports = {
   searxUrl: (env.SEARXNG_URL || 'http://host.docker.internal:8888').replace(/\/+$/, ''),
   socialRunPath: env.N8N_SOCIAL_RUN_PATH || '/webhook/social-run',
   socialLeadsPath: env.N8N_SOCIAL_LEADS_PATH || '/webhook/social-leads',
+  marketPath: env.N8N_MARKET_PATH || '/webhook/market-research',
   cnfRatePath: env.N8N_CNF_RATE_PATH || '/webhook/cnf-rate',
   cnfDimensionsPath: env.N8N_CNF_DIMENSIONS_PATH || '/webhook/cnf-dimensions',
   stockListPath: env.N8N_STOCK_LIST_PATH || '/webhook/stock-list',

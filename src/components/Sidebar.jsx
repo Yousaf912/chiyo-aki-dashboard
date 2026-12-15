@@ -3,6 +3,7 @@ import { IconGlobe, IconUsers, IconRepeat, IconChat, IconPlus, IconKey, IconCar,
 function Dot({ ok }) { return <span className={'dot ' + (ok === true ? '' : ok === false ? 'off' : 'unknown')} />; }
 
 const OTHER = [
+  { path: '/market-research', label: 'Market research', Icon: IconGlobe },
   { path: '/japan-cnf', label: 'Japan price (CNF)', Icon: IconCalc },
   { path: '/facebook-reposts', label: 'Facebook reposts', Icon: IconRepeat },
   { path: '/whatsapp', label: 'WhatsApp sales AI', Icon: IconChat },

@@ -173,3 +173,16 @@
 .check-row{display:flex;gap:8px;align-items:flex-start;margin:6px 0;font-size:14px}
 .check-row input{margin-top:3px}
 .plain-list{margin:8px 0;padding-left:18px;display:grid;gap:4px;font-size:14px}
+
+/* market research */
+.mk-points{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px}
+.mk-points li{display:flex;gap:12px;justify-content:space-between;align-items:flex-start;padding:10px 12px;border:1px solid var(--line,#E3E8EF);border-radius:10px;font-size:14px;line-height:1.5}
+.mk-points li.advice{background:rgba(36,87,245,.05)}
+.mk-points li>span{flex:1;min-width:0;overflow-wrap:anywhere}
+.mk-points li>span+span{flex:0 0 auto}
+.mk-cites{margin-left:4px;white-space:nowrap}
+.mk-cite{font-size:12px;font-weight:600;margin-right:3px}
+.mk-cite.off{color:#0B6B43}
+@media (max-width:640px){.mk-points li{flex-direction:column}}
+button.tab{background:none;border:0;border-bottom:2px solid transparent;cursor:pointer;font-family:inherit}
+button.tab.active{border-bottom-color:#E4511B;color:#E4511B}

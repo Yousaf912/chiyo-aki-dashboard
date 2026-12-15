@@ -1,0 +1,37 @@
+# Settings for the Chiyo Aki social media search. Only the changes from SearXNG defaults are listed.
+use_default_settings: true
+
+general:
+  instance_name: "Chiyo Aki search"
+
+server:
+  # Private to this PC. If you ever open the port to the internet, change this to your own random text.
+  secret_key: "f869961b63de11796fb8a7da6e3ccae10e39970f14d48e6ee9ead49549e4dfb0"
+  limiter: false          # no rate limit: only your own n8n and dashboard use it
+  image_proxy: false
+
+search:
+  formats:
+    - html
+    - json                # REQUIRED: n8n and the dashboard read the results as JSON
+  safe_search: 0
+  default_lang: en
+
+outgoing:
+  request_timeout: 6.0
+  max_request_timeout: 12.0
+
+engines:
+  # Google blocks self-hosted search engines, so it is switched off. These work better.
+  - name: google
+    disabled: true
+  - name: bing
+    disabled: false
+  - name: duckduckgo
+    disabled: false
+  - name: brave
+    disabled: false
+  - name: startpage
+    disabled: false
+  - name: mojeek
+    disabled: false

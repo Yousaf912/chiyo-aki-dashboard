@@ -13,6 +13,7 @@ import StockPage from './pages/StockPage.jsx';
 import StockListPage from './pages/StockListPage.jsx';
 import SocialSearchPage from './pages/SocialSearchPage.jsx';
 import SocialLeadsPage from './pages/SocialLeadsPage.jsx';
+import MarketPage from './pages/MarketPage.jsx';
 import CnfPage from './pages/CnfPage.jsx';
 import { useRoute } from './lib/router.js';
 import { api } from './lib/api.js';
@@ -62,6 +63,7 @@ export default function App() {
   if (a === 'website-data' && b === 'results' && c) page = <DealerPage key={c} id={c} tab={d || 'overview'} />;
   else if (a === 'website-data' && b === 'results') page = <ResultsPage sheetUrl={status && status.sheetUrl} />;
   else if (a === 'website-data') page = <RunPage route={route} />;
+  else if (a === 'market-research') page = <MarketPage />;
   else if (a === 'find-customers' && b === 'social') page = <SocialSearchPage />;
   else if (a === 'find-customers' && b === 'social-leads') page = <SocialLeadsPage />;
   else if (a === 'find-customers' && b === 'all' && c) page = <CustomerPage key={c} id={c} />;
@@ -93,7 +95,7 @@ export default function App() {
           </button>
           <div className="topbar-breadcrumbs" aria-label="Breadcrumb">
             <span>Workflows</span><span className="breadcrumb-separator">›</span>
-            <span>{a === 'website-data' ? 'Website data' : a === 'find-customers' ? 'Find customers' : a === 'settings' ? 'Settings' : a === 'whatsapp' ? 'WhatsApp sales AI' : a === 'stock' ? 'Stock' : a === 'japan-cnf' ? 'Japan price (CNF)' : 'Dashboard'}</span>
+            <span>{a === 'website-data' ? 'Website data' : a === 'find-customers' ? 'Find customers' : a === 'settings' ? 'Settings' : a === 'whatsapp' ? 'WhatsApp sales AI' : a === 'stock' ? 'Stock' : a === 'japan-cnf' ? 'Japan price (CNF)' : a === 'market-research' ? 'Market research' : 'Dashboard'}</span>
             {a === 'stock' && (<><span className="breadcrumb-separator">›</span><span>{b === 'list' ? 'Stock list' : 'Upload stock'}</span></>)}
             {a === 'website-data' && b === 'results' && (
               <><span className="breadcrumb-separator">›</span><span>Results</span></>

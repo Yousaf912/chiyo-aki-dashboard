@@ -167,3 +167,19 @@ The search runs in n8n (`n8n/social-leads-workflow.json`) through a free SearXNG
 `N8N_SOCIAL_RUN_PATH`, `N8N_SOCIAL_LEADS_PATH` in `.env`.
 Facebook and Instagram are never opened directly: only what the search engine already shows is used,
 and many posts show no date there, those are marked "Not shown".
+
+## Market research menu
+
+Type a country (and the vehicles you want to push, default "Indian vehicles") and the dashboard builds a saved report with tabs:
+**Import rules and taxes**, **Market and demand**, **Money and logistics**, **Indian vehicles**, **Sales playbook** and **Sources**.
+
+How the workflow (`n8n/market-research-workflow.json`, webhook `market-research`) works, one tab per call:
+1. Searches broadly, searches government sites of that country (`site:gov.xx`), then finds the official websites in the results and searches inside them.
+2. Reads the official pages first and keeps the parts about the topic.
+3. Gemini writes the tab using only the numbered sources. It may not use its own memory.
+4. Code (not the AI) rates every statement: **official + cross-checked**, **official**, **not official (1 or 2 sites)**, or **check** (a number is not in the source text). Statements without a source are dropped. Missing answers go into "Not found".
+5. The Sales playbook tab is written last and uses the checked facts of the other tabs.
+
+Settings: `N8N_MARKET_PATH` in `.env`, SearXNG (free) or Serper (Settings page) as the search provider, Gemini credential in the two Gemini nodes (the second, "Gemini - Research Backup", runs only if the first model fails or returns nothing).
+Reports are saved in `data/market-reports.json`. A government website is recognised automatically; add other official sites (a central bank, a port authority) in the form.
+Limits: PDF files are not read (only their search text), and websites that block n8n cannot be read. Always confirm duty rates with the customs authority before quoting them to a customer.
