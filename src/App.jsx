@@ -99,7 +99,7 @@ export default function App() {
               <><span className="breadcrumb-separator">›</span><span>Results</span></>
             )}
             {a === 'find-customers' && (
-              <><span className="breadcrumb-separator">›</span><span>{b === 'all' ? 'All customers' : b === 'social' ? 'Social media search' : b === 'social-leads' ? 'Social media leads' : 'Map Search'}</span></>
+              <><span className="breadcrumb-separator">›</span><span>{b === 'all' ? 'All customers' : b === 'social' ? 'Social media search' : b === 'social-leads' ? 'Social media leads' : 'Find customers'}</span></>
             )}
           </div>
           <div className="topbar-actions">

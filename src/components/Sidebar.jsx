@@ -31,7 +31,7 @@ export default function Sidebar({ route, status, collapsed }) {
         <a className={'nav' + (inFind ? ' active' : '')} href="#/find-customers/find" aria-label="Find customers" title={collapsed ? 'Find customers' : undefined}><IconUsers /><span className="nav-text">Find customers</span></a>
         {inFind && (
           <>
-            <a className={'sub' + (section === 'find' ? ' active' : '')} href="#/find-customers/find" aria-current={section === 'find' ? 'page' : undefined}><span className="nav-text">Map Search</span></a>
+            <a className={'sub' + (section === 'find' ? ' active' : '')} href="#/find-customers/find" aria-current={section === 'find' ? 'page' : undefined}><span className="nav-text">Find customers</span></a>
             <a className={'sub' + (section === 'social' ? ' active' : '')} href="#/find-customers/social" aria-current={section === 'social' ? 'page' : undefined}><span className="nav-text">Social media search</span></a>
             <a className={'sub' + (section === 'social-leads' ? ' active' : '')} href="#/find-customers/social-leads" aria-current={section === 'social-leads' ? 'page' : undefined}><span className="nav-text">Social media leads</span></a>
             <a className={'sub' + (section === 'all' ? ' active' : '')} href="#/find-customers/all" aria-current={section === 'all' ? 'page' : undefined}><span className="nav-text">All customers</span></a>

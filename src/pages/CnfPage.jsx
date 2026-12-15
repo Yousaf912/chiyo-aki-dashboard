@@ -107,45 +107,7 @@ export default function CnfPage() {
       {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
       <div className="cnf-layout">
         <div className="cnf-steps">
-          <Step n="1" title="Base price">
-            <div className="field"><label htmlFor="cnf-base">Vehicle base price (yen)</label>
-              <Num id="cnf-base" value={base} onChange={setBase} suffix="yen" placeholder="for example 1,620,000" /></div>
-          </Step>
-
-          <Step n="2" title="Auction fee">
-            <div className="field"><label htmlFor="cnf-auction">Auction fee (yen)</label>
-              <Num id="cnf-auction" value={auction} onChange={setAuction} suffix="yen" />
-              <span className="hint">Normally {fmt(cfg && cfg.auctionFeeYen ? cfg.auctionFeeYen : DEFAULTS.auctionFeeYen)} yen. Change it for this vehicle if the auction charged something else.</span></div>
-          </Step>
-
-          <Step n="3" title="Team fee (supplier fee)">
-            <p className="cnf-line">
-              {auto ? <>Worked out from the base price: <strong>{fmt(auto.fee)} yen</strong> <span className="muted">({auto.label})</span></> : <span className="muted">Enter the base price to see the team fee.</span>}
-            </p>
-            <label className="cnf-check"><input type="checkbox" checked={teamManual} onChange={(e) => { setTeamManual(e.target.checked); if (e.target.checked && !teamValue && auto) setTeamValue(String(auto.fee)); }} /> Change the team fee for this vehicle</label>
-            {teamManual && <div className="field" style={{ marginTop: 8 }}><label htmlFor="cnf-team">Team fee (yen)</label><Num id="cnf-team" value={teamValue} onChange={setTeamValue} suffix="yen" /></div>}
-            <details className="cnf-details">
-              <summary>Fee table</summary>
-              <p className="hint">The team fee depends on the base price. A row applies when the base price is up to and including its limit. The last row has no limit.</p>
-              <div className="table-scroll"><table className="t cnf-tiers">
-                <thead><tr><th>Base price up to (yen)</th><th>Type</th><th>Fee</th><th aria-label="Remove" /></tr></thead>
-                <tbody>{tiers.map((t, i) => (
-                  <tr key={i}>
-                    <td>{t.upTo === null ? <span className="muted">No limit (and above)</span> : <input className="input" aria-label={'Limit of row ' + (i + 1)} value={t.upTo} onChange={(e) => setTier(i, { upTo: e.target.value.replace(/[^0-9]/g, '') })} />}</td>
-                    <td><select className="input" aria-label={'Type of row ' + (i + 1)} value={tierKind(t)} onChange={(e) => setTier(i, e.target.value === 'pct' ? { pct: 5, fee: undefined } : { fee: 0, pct: undefined })}><option value="fee">Fixed yen</option><option value="pct">% of base price</option></select></td>
-                    <td><input className="input" aria-label={'Fee of row ' + (i + 1)} value={t.pct != null ? t.pct : t.fee} onChange={(e) => setTier(i, t.pct != null ? { pct: e.target.value.replace(/[^0-9.]/g, '') } : { fee: e.target.value.replace(/[^0-9]/g, '') })} /></td>
-                    <td>{t.upTo !== null && <button type="button" className="icon-btn danger" aria-label={'Remove row ' + (i + 1)} onClick={() => delTier(i)}><IconTrash size={16} /></button>}</td>
-                  </tr>))}</tbody>
-              </table></div>
-              <div className="row-wrap" style={{ marginTop: 10 }}>
-                <button type="button" className="btn btn-sm" onClick={addTier}><IconPlus size={14} /> Add row</button>
-                <button type="button" className="btn btn-sm" onClick={() => setTiers(DEFAULT_TIERS)}>Back to the notebook table</button>
-                <button type="button" className="btn btn-sm btn-primary" disabled={saving} onClick={() => saveDefaults({ tiers: tiers.map((t) => ({ ...t, upTo: t.upTo === null ? null : Number(t.upTo), ...(t.pct != null ? { pct: Number(t.pct) } : { fee: Number(t.fee) }) })) })}>Save fee table</button>
-              </div>
-            </details>
-          </Step>
-
-          <Step n="4" title="Freight to Jamaica">
+          <Step n="1" title="Freight to Jamaica">
             <div className="cnf-grid2">
               <div className="field"><label htmlFor="cnf-vehicle">Vehicle name and model</label>
                 <input id="cnf-vehicle" className="input" value={vehicle} placeholder="for example Toyota Aqua" onChange={(e) => setVehicle(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && vehicle.trim().length >= 3) findSize(); }} /></div>
@@ -180,6 +142,44 @@ export default function CnfPage() {
               {rateInfo && !rateErr && <span className="hint">Rate {rateInfo.rate} from {rateInfo.source}{rateInfo.date ? ', ' + rateInfo.date : ''}. It is a daily market rate; change it if your supplier uses another.</span>}
               {rateErr && <span className="field-error">{rateErr}</span>}</div>
             {r.ok && <p className="cnf-line">{fmt(r.m3, 5)} m³ × {fmt(Number(String(perM3).replace(/,/g, '')))} USD = <strong>{fmt(r.freightUsd, 2)} USD</strong> → <strong>{fmt(r.freightYen)} yen</strong></p>}
+          </Step>
+
+          <Step n="2" title="Base price">
+            <div className="field"><label htmlFor="cnf-base">Vehicle base price (yen)</label>
+              <Num id="cnf-base" value={base} onChange={setBase} suffix="yen" placeholder="for example 1,620,000" /></div>
+          </Step>
+
+          <Step n="3" title="Auction fee">
+            <div className="field"><label htmlFor="cnf-auction">Auction fee (yen)</label>
+              <Num id="cnf-auction" value={auction} onChange={setAuction} suffix="yen" />
+              <span className="hint">Normally {fmt(cfg && cfg.auctionFeeYen ? cfg.auctionFeeYen : DEFAULTS.auctionFeeYen)} yen. Change it for this vehicle if the auction charged something else.</span></div>
+          </Step>
+
+          <Step n="4" title="Team fee (supplier fee)">
+            <p className="cnf-line">
+              {auto ? <>Worked out from the base price: <strong>{fmt(auto.fee)} yen</strong> <span className="muted">({auto.label})</span></> : <span className="muted">Enter the base price to see the team fee.</span>}
+            </p>
+            <label className="cnf-check"><input type="checkbox" checked={teamManual} onChange={(e) => { setTeamManual(e.target.checked); if (e.target.checked && !teamValue && auto) setTeamValue(String(auto.fee)); }} /> Change the team fee for this vehicle</label>
+            {teamManual && <div className="field" style={{ marginTop: 8 }}><label htmlFor="cnf-team">Team fee (yen)</label><Num id="cnf-team" value={teamValue} onChange={setTeamValue} suffix="yen" /></div>}
+            <details className="cnf-details">
+              <summary>Fee table</summary>
+              <p className="hint">The team fee depends on the base price. A row applies when the base price is up to and including its limit. The last row has no limit.</p>
+              <div className="table-scroll"><table className="t cnf-tiers">
+                <thead><tr><th>Base price up to (yen)</th><th>Type</th><th>Fee</th><th aria-label="Remove" /></tr></thead>
+                <tbody>{tiers.map((t, i) => (
+                  <tr key={i}>
+                    <td>{t.upTo === null ? <span className="muted">No limit (and above)</span> : <input className="input" aria-label={'Limit of row ' + (i + 1)} value={t.upTo} onChange={(e) => setTier(i, { upTo: e.target.value.replace(/[^0-9]/g, '') })} />}</td>
+                    <td><select className="input" aria-label={'Type of row ' + (i + 1)} value={tierKind(t)} onChange={(e) => setTier(i, e.target.value === 'pct' ? { pct: 5, fee: undefined } : { fee: 0, pct: undefined })}><option value="fee">Fixed yen</option><option value="pct">% of base price</option></select></td>
+                    <td><input className="input" aria-label={'Fee of row ' + (i + 1)} value={t.pct != null ? t.pct : t.fee} onChange={(e) => setTier(i, t.pct != null ? { pct: e.target.value.replace(/[^0-9.]/g, '') } : { fee: e.target.value.replace(/[^0-9]/g, '') })} /></td>
+                    <td>{t.upTo !== null && <button type="button" className="icon-btn danger" aria-label={'Remove row ' + (i + 1)} onClick={() => delTier(i)}><IconTrash size={16} /></button>}</td>
+                  </tr>))}</tbody>
+              </table></div>
+              <div className="row-wrap" style={{ marginTop: 10 }}>
+                <button type="button" className="btn btn-sm" onClick={addTier}><IconPlus size={14} /> Add row</button>
+                <button type="button" className="btn btn-sm" onClick={() => setTiers(DEFAULT_TIERS)}>Back to the notebook table</button>
+                <button type="button" className="btn btn-sm btn-primary" disabled={saving} onClick={() => saveDefaults({ tiers: tiers.map((t) => ({ ...t, upTo: t.upTo === null ? null : Number(t.upTo), ...(t.pct != null ? { pct: Number(t.pct) } : { fee: Number(t.fee) }) })) })}>Save fee table</button>
+              </div>
+            </details>
           </Step>
 
           <Step n="5" title="Your profit">
