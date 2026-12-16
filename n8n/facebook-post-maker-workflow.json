@@ -1,0 +1,1963 @@
+{
+  "name": "Facebook post maker",
+  "nodes": [
+    {
+      "id": "5f1c0b00-0000-4000-8000-000000000001",
+      "name": "Setup Notes",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -420,
+        -520
+      ],
+      "parameters": {
+        "content": "## Facebook post maker\n**Flow:** the dashboard sends the company caption + your region -> remove contacts, links and tags -> Ollama finds the vehicle and specs -> look up what people in your region search for -> Ollama picks the best hashtags and a short hook -> a short post comes back to the dashboard. The dashboard shows it, you edit, and it publishes to your page with your photo or video.\n\n### Setup (nothing to type in n8n)\n1. **Activate** this workflow.\n2. In the Chiyo Aki dashboard open **Settings > Facebook reposts**: enter your page ID + token and the Ollama address, then **Save**. The dashboard sends the Ollama address here and makes its own secret key.\n3. Press **Check Facebook connection**. Every line should say OK.\n4. Open **Facebook reposts** in the dashboard.\n\nYour page token needs: pages_manage_posts, pages_read_engagement, pages_show_list. This workflow never sees it.\nIf you import this workflow again, press Save again in the dashboard.",
+        "height": 400,
+        "width": 600
+      }
+    },
+    {
+      "id": "5f1c0b00-0000-4000-8000-000000000002",
+      "name": "Webhook Make",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -420,
+        0
+      ],
+      "webhookId": "5f1c0b00-0000-4000-8000-000000000502",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "fbpost-make",
+        "responseMode": "lastNode",
+        "options": {},
+        "responseData": "firstEntryJson"
+      }
+    },
+    {
+      "id": "5f1c0b00-0000-4000-8000-000000000003",
+      "name": "Tag Make",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -200,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "language": "javaScript",
+        "jsCode": "return { json: { ...$json, route: 'make' } };\n"
+      }
+    },
+    {
+      "id": "5f1c0b00-0000-4000-8000-000000000004",
+      "name": "Webhook Config",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -420,
+        140
+      ],
+      "webhookId": "5f1c0b00-0000-4000-8000-000000000504",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "fbpost-config",
+        "responseMode": "lastNode",
+        "options": {},
+        "responseData": "firstEntryJson"
+      }
+    },
+    {
+      "id": "5f1c0b00-0000-4000-8000-000000000005",
+      "name": "Tag Config",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -200,
+        140
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "language": "javaScript",
+        "jsCode": "return { json: { ...$json, route: 'config' } };\n"
+      }
+    },
+    {
+      "id": "5f1c0b00-0000-4000-8000-000000000006",
+      "name": "Webhook Check",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -420,
+        280
+      ],
+      "webhookId": "5f1c0b00-0000-4000-8000-000000000506",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "fbpost-check",
+        "responseMode": "lastNode",
+        "options": {},
+        "responseData": "firstEntryJson"
+      }
+    },
+    {
+      "id": "5f1c0b00-0000-4000-8000-000000000007",
+      "name": "Tag Check",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -200,
+        280
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "language": "javaScript",
+        "jsCode": "return { json: { ...$json, route: 'check' } };\n"
+      }
+    },
+    {
+      "id": "5f1c0b00-0000-4000-8000-000000000024",
+      "name": "Webhook Car Research",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -420,
+        420
+      ],
+      "webhookId": "5f1c0b00-0000-4000-8000-000000000524",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "fbpost-carresearch",
+        "responseMode": "lastNode",
+        "options": {},
+        "responseData": "firstEntryJson"
+      }
+    },
+    {
+      "id": "5f1c0b00-0000-4000-8000-000000000025",
+      "name": "Tag Car Research",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -200,
+        420
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "language": "javaScript",
+        "jsCode": "return { json: { ...$json, route: 'carresearch' } };\n"
+      }
+    },
+    {
+      "id": "5f1c0b00-0000-4000-8000-000000000026",
+      "name": "Webhook Car Script",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -420,
+        560
+      ],
+      "webhookId": "5f1c0b00-0000-4000-8000-000000000526",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "fbpost-carscript",
+        "responseMode": "lastNode",
+        "options": {},
+        "responseData": "firstEntryJson"
+      }
+    },
+    {
+      "id": "5f1c0b00-0000-4000-8000-000000000027",
+      "name": "Tag Car Script",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -200,
+        560
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "language": "javaScript",
+        "jsCode": "return { json: { ...$json, route: 'carscript' } };\n"
+      }
+    },
+    {
+      "id": "5f1c0b00-0000-4000-8000-000000000008",
+      "name": "Config",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        40,
+        140
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// Nothing to edit here. The Ollama address is entered in the dashboard (Settings > Facebook reposts)\n// and sent to this workflow, which keeps it in its own storage.\nconst DEFAULTS = { ollamaUrl: 'http://host.docker.internal:11434' };\nconst WEBHOOK_ROUTES = ['make', 'config', 'check', 'carresearch', 'carscript'];\n\nconst input = ($input.first() && $input.first().json) || {};\nconst route = input.route || 'make';\nconst store = $getWorkflowStaticData('global');\nconst creds = store.creds && typeof store.creds === 'object' ? store.creds : {};\nconst cfg = { ...DEFAULTS };\nif (creds.ollamaUrl) cfg.ollamaUrl = creds.ollamaUrl;\n\n// Who may call this workflow: the dashboard makes a secret key and sends it with its first \"config\" call.\nconst key = String((input.query && input.query.key) || '');\nif (WEBHOOK_ROUTES.includes(route)) {\n  if (!store.authKey) {\n    if (route === 'config') { if (key.length < 16) throw new Error('Unauthorized: the dashboard key is too short'); }\n    else throw new Error('Not set up yet: open Settings > Facebook reposts in the dashboard and press Save');\n  } else if (key !== store.authKey) throw new Error('Unauthorized: wrong key. If the dashboard lost its saved key, import this workflow again in n8n and press Save in Settings > Facebook reposts');\n}\n\nconst parseBody = (b) => {\n  if (b && typeof b === 'object') {\n    if (typeof b.data === 'string' && Object.keys(b).length === 1) b = b.data;\n    else return b;\n  }\n  if (typeof b === 'string') { try { const o = JSON.parse(b); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } }\n  return {};\n};\nreturn [{ json: { ...cfg, route, request: parseBody(input.body), requestKey: route === 'config' ? key : '' } }];\n"
+      }
+    },
+    {
+      "id": "5f1c0b00-0000-4000-8000-000000000009",
+      "name": "Is Config?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        280,
+        140
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "5f1c0b00-0000-4000-8000-000000000109",
+              "leftValue": "={{ $json.route }}",
+              "rightValue": "config",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "5f1c0b00-0000-4000-8000-000000000010",
+      "name": "Config Out",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        60
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "language": "javaScript",
+        "jsCode": "// Saves the Ollama address sent by the dashboard (Settings > Facebook reposts).\nconst cfg = $('Config').first().json;\nconst r = cfg.request || {};\nconst store = $getWorkflowStaticData('global');\nif (!store.authKey) store.authKey = cfg.requestKey; // first setup: the dashboard's key becomes the key\nconst next = r.clear === true ? {} : { ...(store.creds && typeof store.creds === 'object' ? store.creds : {}) };\nif (typeof r.ollamaUrl === 'string') {\n  const v = r.ollamaUrl.trim().replace(/\\/+$/, '');\n  if (v && !/^https?:\\/\\/[^\\s]+$/i.test(v)) return { json: { ok: false, error: 'The Ollama address must start with http:// or https://' } };\n  next.ollamaUrl = v;\n}\nstore.creds = next;\nreturn { json: { ok: true } };\n"
+      }
+    },
+    {
+      "id": "5f1c0b00-0000-4000-8000-000000000011",
+      "name": "Is Check?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        520,
+        240
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "5f1c0b00-0000-4000-8000-000000000111",
+              "leftValue": "={{ $json.route }}",
+              "rightValue": "check",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "5f1c0b00-0000-4000-8000-000000000012",
+      "name": "Check Ollama",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        760,
+        160
+      ],
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Config').first().json.ollamaUrl }}/api/tags",
+        "options": {
+          "timeout": 15000
+        }
+      }
+    },
+    {
+      "id": "5f1c0b00-0000-4000-8000-000000000013",
+      "name": "Check Suggest",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1000,
+        160
+      ],
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "method": "GET",
+        "url": "https://suggestqueries.google.com/complete/search",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "client",
+              "value": "firefox"
+            },
+            {
+              "name": "hl",
+              "value": "en"
+            },
+            {
+              "name": "q",
+              "value": "kia"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 10000,
+          "response": {
+            "response": {
+              "responseFormat": "text"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "5f1c0b00-0000-4000-8000-000000000028",
+      "name": "Check SearXNG",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1240,
+        160
+      ],
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Config').first().json.request.searxUrl || 'http://invalid.invalid' }}/search",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "toyota"
+            },
+            {
+              "name": "format",
+              "value": "json"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 20000
+        }
+      }
+    },
+    {
+      "id": "5f1c0b00-0000-4000-8000-000000000029",
+      "name": "Check Wikimedia",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1480,
+        160
+      ],
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "method": "GET",
+        "url": "https://commons.wikimedia.org/w/api.php",
+        "sendQuery": true,
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "ChiyoAkiDashboard/1.0 (self-hosted n8n workflow; contact: site owner)"
+            }
+          ]
+        },
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "action",
+              "value": "query"
+            },
+            {
+              "name": "meta",
+              "value": "siteinfo"
+            },
+            {
+              "name": "format",
+              "value": "json"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 20000
+        }
+      }
+    },
+    {
+      "id": "5f1c0b00-0000-4000-8000-000000000014",
+      "name": "Check Out",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1720,
+        160
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "language": "javaScript",
+        "jsCode": "// \"Check connection\": can n8n reach Ollama (with the model), and does the keyword search answer?\nconst cfg = $('Config').first().json;\nconst model = String((cfg.request && cfg.request.model) || 'llama3.2').trim() || 'llama3.2';\nconst oll = $('Check Ollama').first().json || {};\nconst sug = $('Check Suggest').first().json || {};\nconst sx = $('Check SearXNG').first().json || {};\nconst wk = $('Check Wikimedia').first().json || {};\nconst items = [];\nconst add = (label, ok, detail) => items.push({ label, ok, detail });\nif (oll.error) add('Ollama (writes the posts)', false, 'n8n cannot reach Ollama at ' + cfg.ollamaUrl + '. Start Ollama, and if n8n runs in Docker use http://host.docker.internal:11434.');\nelse {\n  const names = (Array.isArray(oll.models) ? oll.models : []).map((m) => String(m.name || m.model || ''));\n  if (names.some((n) => n === model || n === model + ':latest')) add('Ollama (writes the posts)', true, 'Reachable, and the model \"' + model + '\" is installed.');\n  else add('Ollama (writes the posts)', false, 'Reachable, but the model \"' + model + '\" is not installed. Run: ollama pull ' + model);\n}\nlet list = null;\ntry { const a = JSON.parse(sug.data); if (Array.isArray(a) && Array.isArray(a[1])) list = a[1]; } catch (e) { /* below */ }\nif (sug.error || !list) add('Keyword search (what people search for)', false, 'n8n could not reach Google search suggestions. Posts still work, but without region keywords. Check the internet connection of the n8n container.');\nelse add('Keyword search (what people search for)', true, 'Works (' + list.length + ' suggestions in the test).');\nif (!cfg.request || !cfg.request.searxUrl) add('SearXNG (finds car details and pictures)', false, 'The dashboard did not send the SearXNG address.');\nelse if (sx.error || !Array.isArray(sx.results)) add('SearXNG (finds car details and pictures)', false, 'n8n cannot read SearXNG at ' + cfg.request.searxUrl + '. Start it (docker compose up -d in the searxng folder) and use the settings.yml from the searxng folder, which switches JSON on.');\nelse add('SearXNG (finds car details and pictures)', true, 'Works (' + sx.results.length + ' results in the test).');\nif (wk.error || !wk.query) add('Wikimedia Commons (free pictures)', false, 'n8n could not reach commons.wikimedia.org. The car video still works with web pictures and your own uploads.');\nelse add('Wikimedia Commons (free pictures)', true, 'Works.');\nreturn { json: { ok: items.every((i) => i.ok), items } };\n"
+      }
+    },
+    {
+      "id": "5f1c0b00-0000-4000-8000-000000000015",
+      "name": "Prepare",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        760,
+        360
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "language": "javaScript",
+        "jsCode": "// Step 1: remove everything that is not about the vehicle (contacts, links, social media, company name, hashtags)\n// and ask the AI for the facts only.\nconst cfg = $('Config').first().json;\nconst r = cfg.request || {};\nconst str = (v, n) => String(v == null ? '' : v).slice(0, n);\nconst model = /^[\\w.\\-:\\/]{1,80}$/.test(str(r.model, 80).trim()) ? str(r.model, 80).trim() : 'llama3.2';\nconst region = str(r.region, 60).replace(/[^\\p{L}\\p{N} ,.'-]/gu, '').trim();\nconst phoneRaw = str(r.phone, 40).trim();\nconst phone = /^[+\\d][\\d\\s().-]{5,28}$/.test(phoneRaw) ? phoneRaw : '';\nconst blockWords = (Array.isArray(r.blockWords) ? r.blockWords : String(r.blockWords || '').split(/[,\\n]/)).map((w) => str(w, 40).trim().toLowerCase()).filter(Boolean).slice(0, 30);\n\nconst strip = (line) => line\n  .replace(/\\[([^\\]\\n]*)\\]\\([^)\\n]*\\)/g, '$1')                      // [text](link) -> text\n  .replace(/https?:\\/\\/\\S+|www\\.\\S+/gi, ' ')                            // links\n  .replace(/[\\w.+-]+@[\\w-]+\\.[\\w.-]+/g, ' ')                            // e-mails\n  .replace(/\\+?\\d[\\d\\s().-]{7,}\\d/g, (m) => (/^(19|20)\\d\\d$/.test(m.trim()) ? m : ' ')) // phone numbers\n  .replace(/#[\\p{L}\\p{N}_]+/gu, ' ').replace(/@[\\w.]+/g, ' ');          // hashtags, @handles\nconst NOISE = /\\b(enquir\\w*|inquir\\w*|contact|call|whatsapp|follow|dm us|stock quotation|portal|sales|website|email|e-mail|instagram|linkedin|youtube|tiktok|facebook|twitter)\\b/i;\nlet removed = 0;\nconst kept = [];\nfor (const original of str(r.caption, 8000).split(/\\r?\\n/)) {\n  const line = strip(original).replace(/\\s+/g, ' ').trim();\n  if (!line || !/[\\p{L}\\p{N}]/u.test(line)) { if (original.trim()) removed++; continue; }\n  const low = line.toLowerCase();\n  const changed = strip(original).replace(/\\s+/g, ' ').trim() !== original.replace(/\\s+/g, ' ').trim();\n  const letters = line.replace(/[^\\p{L}]/gu, '').length;\n  if (NOISE.test(line) || blockWords.some((w) => low.includes(w)) || /^[\\p{L} ]{1,20}:\\s*[|\\s]*$/u.test(line) || (changed && letters < 12)) { removed++; continue; }\n  kept.push(line);\n}\nconst cleaned = kept.join('\\n').slice(0, 1800);\nconst prompt = 'You read a car advert. Extract ONLY facts that are written in the text.\\n' +\n  'Return JSON: {\"vehicle\":\"<year make model variant>\",\"make\":\"\",\"model\":\"\",\"year\":\"\",\"specs\":[\"<up to 5 short specs, each under 5 words, e.g. 1.6L turbo hybrid>\"]}\\n' +\n  'Rules: no company names, no phone numbers, no emails, no websites, no marketing words. Leave a field empty if the text does not say.\\n\\nAdvert:\\n\"\"\"\\n' + cleaned + '\\n\"\"\"';\nreturn { json: { model, region, phone, blockWords, cleaned, removed, prompt } };\n"
+      }
+    },
+    {
+      "id": "5f1c0b00-0000-4000-8000-000000000016",
+      "name": "Ollama Extract",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1000,
+        360
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000,
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.ollamaUrl }}/api/generate",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: $('Prepare').first().json.model, prompt: $('Prepare').first().json.prompt, stream: false, format: 'json', options: { temperature: 0.4 } }) }}",
+        "options": {
+          "timeout": 180000
+        }
+      }
+    },
+    {
+      "id": "5f1c0b00-0000-4000-8000-000000000017",
+      "name": "Parse Extract",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1240,
+        360
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "language": "javaScript",
+        "jsCode": "// Step 2: read the AI facts (or fall back to simple rules) and decide what to look up.\nconst prep = $('Prepare').first().json;\nconst ai = $input.item.json || {};\nconst clean = (v, n) => String(v == null ? '' : v).replace(/https?:\\/\\/\\S+|www\\.\\S+/gi, ' ').replace(/[\\w.+-]+@[\\w-]+\\.[\\w.-]+/g, ' ').replace(/\\+?\\d[\\d\\s().-]{7,}\\d/g, ' ').replace(/#[\\p{L}\\p{N}_]+/gu, ' ').replace(/\\s+/g, ' ').trim().slice(0, n);\nconst blocked = (s) => { const l = s.toLowerCase(); return prep.blockWords.some((w) => l.includes(w)); };\nconst title = (s) => s.toLowerCase().replace(/(^|[\\s-])([a-z])/g, (m, a, b) => a + b.toUpperCase()).replace(/\\b(Suv|Rhd|Lhd|Awd|4wd|Cvt|Phev|Hev|Ev)\\b/gi, (w) => w.toUpperCase());\n\nlet data = null;\ntry {\n  let t = String(ai.response || '').trim().replace(/^```(?:json)?/i, '').replace(/```$/, '').trim();\n  const a = t.indexOf('{'), b = t.lastIndexOf('}');\n  if (a >= 0 && b > a) data = JSON.parse(t.slice(a, b + 1));\n} catch (e) { data = null; }\n\nif (prep.cleaned.length < 3) data = null; // nothing real to read: never trust an answer\nlet vehicle = '', make = '', model = '', year = '', specs = [], usedFallback = false;\nif (data && typeof data === 'object') {\n  vehicle = clean(data.vehicle, 80); make = clean(data.make, 30); model = clean(data.model, 40); year = clean(data.year, 4);\n  specs = (Array.isArray(data.specs) ? data.specs : []).map((s) => clean(s, 40)).filter((s) => s && !blocked(s));\n}\nif (!vehicle) {\n  usedFallback = true;\n  const m = prep.cleaned.match(/((?:19|20)\\d{2})\\s+([A-Za-z][\\w-]*(?:\\s+[A-Za-z0-9][\\w-]*){0,3})/);\n  if (m) { year = m[1]; vehicle = title(m[1] + ' ' + m[2].split(/\\s*[|,.]/)[0]); }\n}\nif (!specs.length) {\n  usedFallback = usedFallback || !data;\n  const parts = prep.cleaned.split(/\\n|\\|/).map((p) => p.trim()).filter((p) => p.length > 2 && p.length <= 40 && !blocked(p));\n  specs = parts.filter((p) => /\\d|automatic|manual|hybrid|diesel|petrol|electric|awd|4wd|suv|sedan|turbo/i.test(p) && !/^(19|20)\\d\\d\\s/.test(p) && p.toLowerCase() !== vehicle.toLowerCase()).slice(0, 5).map((p) => (p === p.toUpperCase() ? p.charAt(0) + p.slice(1).toLowerCase() : p));\n}\nspecs = [...new Set(specs)].slice(0, 5);\nif (blocked(vehicle)) vehicle = '';\n\nconst base = (make && model ? make + ' ' + model : vehicle.replace(/^(?:19|20)\\d{2}\\s+/, '')).trim();\nconst reg = prep.region;\nconst queries = base ? [...new Set([base, reg ? base + ' ' + reg : base + ' for sale', reg ? base + ' for sale ' + reg : 'used ' + (make || base)])] : [];\nreturn { json: { vehicle, make, model, year, specs, base, queries, usedFallback } };\n"
+      }
+    },
+    {
+      "id": "5f1c0b00-0000-4000-8000-000000000018",
+      "name": "Suggest 1",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1480,
+        360
+      ],
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "method": "GET",
+        "url": "https://suggestqueries.google.com/complete/search",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "client",
+              "value": "firefox"
+            },
+            {
+              "name": "hl",
+              "value": "en"
+            },
+            {
+              "name": "q",
+              "value": "={{ $('Parse Extract').first().json.queries[0] || '' }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 10000,
+          "response": {
+            "response": {
+              "responseFormat": "text"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "5f1c0b00-0000-4000-8000-000000000019",
+      "name": "Suggest 2",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1720,
+        360
+      ],
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "method": "GET",
+        "url": "https://suggestqueries.google.com/complete/search",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "client",
+              "value": "firefox"
+            },
+            {
+              "name": "hl",
+              "value": "en"
+            },
+            {
+              "name": "q",
+              "value": "={{ $('Parse Extract').first().json.queries[1] || '' }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 10000,
+          "response": {
+            "response": {
+              "responseFormat": "text"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "5f1c0b00-0000-4000-8000-000000000020",
+      "name": "Suggest 3",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1960,
+        360
+      ],
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "method": "GET",
+        "url": "https://suggestqueries.google.com/complete/search",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "client",
+              "value": "firefox"
+            },
+            {
+              "name": "hl",
+              "value": "en"
+            },
+            {
+              "name": "q",
+              "value": "={{ $('Parse Extract').first().json.queries[2] || '' }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 10000,
+          "response": {
+            "response": {
+              "responseFormat": "text"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "5f1c0b00-0000-4000-8000-000000000021",
+      "name": "Collect Suggestions",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2200,
+        360
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "language": "javaScript",
+        "jsCode": "// Step 3: turn what people search for into hashtag candidates, most searched first.\nconst prep = $('Prepare').first().json;\nconst ex = $('Parse Extract').first().json;\nconst lists = [];\nfor (const n of ['Suggest 1', 'Suggest 2', 'Suggest 3']) {\n  try { const j = $(n).first().json || {}; const a = JSON.parse(j.data); if (Array.isArray(a) && Array.isArray(a[1])) lists.push(a[1].map(String)); } catch (e) { /* no suggestions from this query */ }\n}\nconst words = (s) => s.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);\nconst baseWords = words(ex.base);\nconst seen = new Set(); const keywords = [];\nconst max = Math.max(0, ...lists.map((l) => l.length));\nfor (let i = 0; i < max; i++) for (const l of lists) { // interleave so the top result of each query comes first\n  const s = l[i]; if (!s) continue;\n  const k = s.toLowerCase().trim();\n  if (seen.has(k) || baseWords.length && !baseWords.some((w) => k.includes(w))) continue;\n  seen.add(k); keywords.push(k);\n}\nconst camel = (s) => s.split(/[^\\p{L}\\p{N}]+/u).filter(Boolean).map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join('');\nconst tags = [];\nconst add = (t) => { const x = '#' + t.replace(/^#/, ''); if (/^#[\\p{L}\\p{N}_]{3,30}$/u.test(x) && !tags.some((y) => y.toLowerCase() === x.toLowerCase())) tags.push(x); };\nif (ex.base) add(camel(ex.base));\nif (ex.make) add(camel(ex.make));\nfor (const k of keywords.slice(0, 6)) { const w = k.split(/\\s+/); if (w.length <= 4) add(camel(k)); }\nif (prep.region) { add(camel(prep.region) + 'Cars'); if (ex.make) add(camel(ex.make) + camel(prep.region)); add('CarsForSale' + camel(prep.region)); }\nadd('CarsForSale');\nconst candidates = tags.slice(0, 14);\nconst prompt = 'Write for a Facebook car post.\\nVehicle: ' + (ex.vehicle || ex.base) + '\\nSpecs: ' + ex.specs.join(', ') + '\\nBuyers in: ' + (prep.region || 'worldwide') + '\\nPopular searches: ' + keywords.slice(0, 8).join('; ') + '\\nHashtag candidates: ' + candidates.join(' ') + '\\n\\n' +\n  'Return JSON: {\"hook\":\"<one attractive line, max 12 words, about the vehicle only>\",\"hashtags\":[\"<5 or 6 hashtags chosen ONLY from the candidates, best first>\"]}\\nNo company names, phone numbers, emails or websites.';\nreturn { json: { keywords, candidates, prompt, searchWorked: lists.length > 0 } };\n"
+      }
+    },
+    {
+      "id": "5f1c0b00-0000-4000-8000-000000000022",
+      "name": "Ollama Pick",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2440,
+        360
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000,
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.ollamaUrl }}/api/generate",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: $('Prepare').first().json.model, prompt: $('Collect Suggestions').first().json.prompt, stream: false, format: 'json', options: { temperature: 0.4 } }) }}",
+        "options": {
+          "timeout": 180000
+        }
+      }
+    },
+    {
+      "id": "5f1c0b00-0000-4000-8000-000000000023",
+      "name": "Build Post",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2680,
+        360
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "language": "javaScript",
+        "jsCode": "// Step 4: build the short post. The layout is fixed here (not by the AI) so it always stays short and clean.\nconst prep = $('Prepare').first().json;\nconst ex = $('Parse Extract').first().json;\nconst col = $('Collect Suggestions').first().json;\nconst ai = $input.item.json || {};\nconst strip = (v, n) => String(v == null ? '' : v).replace(/https?:\\/\\/\\S+|www\\.\\S+/gi, ' ').replace(/[\\w.+-]+@[\\w-]+\\.[\\w.-]+/g, ' ').replace(/\\+?\\d[\\d\\s().-]{7,}\\d/g, ' ').replace(/#[\\p{L}\\p{N}_]+/gu, ' ').replace(/\\s+/g, ' ').trim().slice(0, n);\nconst blocked = (s) => { const l = s.toLowerCase(); return prep.blockWords.some((w) => l.includes(w)); };\n\nif (!ex.vehicle && !ex.specs.length) return { json: { ok: false, error: 'I could not find a vehicle or its details in that caption. Paste the full company caption.' } };\n\nlet data = null;\ntry {\n  let t = String(ai.response || '').trim().replace(/^```(?:json)?/i, '').replace(/```$/, '').trim();\n  const a = t.indexOf('{'), b = t.lastIndexOf('}');\n  if (a >= 0 && b > a) data = JSON.parse(t.slice(a, b + 1));\n} catch (e) { data = null; }\n\nlet hook = data ? strip(data.hook, 100) : '';\nif (blocked(hook) || hook.split(' ').length > 16) hook = '';\nconst allowed = new Map(col.candidates.map((c) => [c.toLowerCase(), c]));\nlet tags = [];\nif (data && Array.isArray(data.hashtags)) tags = data.hashtags.map((h) => allowed.get(String(h).trim().toLowerCase().replace(/^#?/, '#'))).filter(Boolean);\nconst aiTags = tags.length > 0;\nfor (const c of col.candidates) { if (tags.length >= 6) break; if (!tags.includes(c)) tags.push(c); }\ntags = tags.slice(0, 6);\n\nconst lines = ['\ud83d\ude99 ' + (ex.vehicle || ex.base)];\nif (hook) lines.push(hook);\nif (ex.specs.length) lines.push('', ...ex.specs.map((s) => '\u2714 ' + s));\nif (prep.phone) lines.push('', '\ud83d\udcde ' + prep.phone);\nlines.push('', tags.join(' '));\nconst text = lines.join('\\n');\nreturn { json: { ok: true, text, vehicle: ex.vehicle || ex.base, specs: ex.specs, hook, hashtags: tags, keywords: col.keywords.slice(0, 8), region: prep.region, removedLines: prep.removed, usedFallback: ex.usedFallback || !data, searchWorked: col.searchWorked, aiHashtags: aiTags } };\n"
+      }
+    },
+    {
+      "id": "5f1c0b00-0000-4000-8000-000000000030",
+      "name": "Is Car Research?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        760,
+        560
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "5f1c0b00-0000-4000-8000-000000000130",
+              "leftValue": "={{ $json.route }}",
+              "rightValue": "carresearch",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "5f1c0b00-0000-4000-8000-000000000031",
+      "name": "Is Car Script?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        760,
+        700
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "5f1c0b00-0000-4000-8000-000000000131",
+              "leftValue": "={{ $json.route }}",
+              "rightValue": "carscript",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "5f1c0b00-0000-4000-8000-000000000032",
+      "name": "Car Prepare",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1000,
+        620
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "language": "javaScript",
+        "jsCode": "// Car video, step 1: check the form and decide what to look up.\nconst cfg = $('Config').first().json;\nconst r = cfg.request || {};\nconst str = (v, n) => String(v == null ? '' : v).replace(/\\s+/g, ' ').trim().slice(0, n);\nconst safe = (v, n) => str(v, n).replace(/[^\\p{L}\\p{N} .,'\\-\\/+]/gu, '');\nconst route = cfg.route;\nlet make = safe(r.make, 40), model = safe(r.model, 50);\nconst variant = safe(r.variant, 60), country = safe(r.country, 60);\nconst y = str(r.year, 4); const year = /^(19[89]\\d|20[0-3]\\d)$/.test(y) ? y : '';\nconst ollamaModel = /^[\\w.\\-:\\/]{1,80}$/.test(str(r.aiModel, 80)) ? str(r.aiModel, 80) : 'llama3.2';\nconst searxUrl = /^https?:\\/\\/[^\\s]+$/i.test(str(r.searxUrl, 200)) ? str(r.searxUrl, 200).replace(/\\/+$/, '') : '';\nconst phoneRaw = str(r.phone, 40); const phone = /^[+\\d][\\d\\s().-]{5,28}$/.test(phoneRaw) ? phoneRaw : '';\nconst blockWords = (Array.isArray(r.blockWords) ? r.blockWords : String(r.blockWords || '').split(/[,\\n]/)).map((w) => str(w, 40).toLowerCase()).filter(Boolean).slice(0, 30);\n// Optional text about the vehicle typed by the person (a caption, a spec list). Contact details, links, hashtags and prices are removed.\nconst detailLine = (l) => str(l, 200).replace(/https?:\\/\\/\\S+|www\\.\\S+/gi, ' ').replace(/[\\w.+-]+@[\\w-]+\\.[\\w.-]+/g, ' ').replace(/\\+?\\d[\\d\\s().-]{7,}\\d/g, ' ').replace(/#[\\p{L}\\p{N}_]+/gu, ' ').replace(/@\\S+/g, ' ').replace(/\\s+/g, ' ').trim();\nconst details = String(r.details == null ? '' : r.details).slice(0, 4000).split(/\\r?\\n/).map(detailLine).filter((l) => l.length >= 3 && !/\\b(call|whatsapp|contact|inquir\\w*|e-?mail|dm us|price|usd|aed|pkr|\\$)\\b/i.test(l) && !blockWords.some((w) => l.toLowerCase().includes(w))).join('\\n').slice(0, 2500);\nlet error = '';\nif (!make || !model) error = 'Enter the make and the model.';\nelse if (route === 'carresearch' && !year) error = 'Enter the year (for example 2022). Without it the search mixes many different cars.';\nconst vehicle = [year, make, model, variant].filter(Boolean).join(' ');\nconst base = (make + ' ' + model).trim();\nconst noContact = (t) => !/https?:\\/\\/|www\\.|@|#|\\+?\\d[\\d\\s().-]{7,}\\d/.test(t);\nconst facts = route === 'carscript' ? (Array.isArray(r.facts) ? r.facts : []).map((f) => str(typeof f === 'string' ? f : f && f.text, 60)).filter((t) => t.length >= 3 && noContact(t) && !blockWords.some((w) => t.toLowerCase().includes(w))).slice(0, 10) : [];\nreturn { json: {\n  ok: !error, error, route, make, model, year, variant, country, vehicle, base, searxUrl, ollamaModel, phone, blockWords, facts, details,\n  hashQueries: base ? [...new Set([base, country ? base + ' ' + country : base + ' for sale', country ? base + ' for sale ' + country : 'used ' + make])] : [],\n  specQueries: [vehicle + ' specifications', vehicle + ' engine transmission fuel economy' + (country ? ' ' + country : ''), vehicle + ' features safety interior infotainment'],\n  wikiQuery: (make + ' ' + model + ' ' + year).trim(), imageQuery: (vehicle + ' exterior').trim(), imageQuery2: (vehicle + ' interior').trim()\n} };\n"
+      }
+    },
+    {
+      "id": "5f1c0b00-0000-4000-8000-000000000033",
+      "name": "Is Car Rewrite?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1240,
+        620
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "5f1c0b00-0000-4000-8000-000000000133",
+              "leftValue": "={{ $('Car Prepare').first().json.route }}",
+              "rightValue": "carscript",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "5f1c0b00-0000-4000-8000-000000000034",
+      "name": "Car Rewrite Facts",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1480,
+        540
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "language": "javaScript",
+        "jsCode": "// Car video: \"Rewrite\" uses the details the person ticked in the dashboard (no new search).\nconst prep = $('Car Prepare').first().json;\nconst facts = prep.facts.map((t, i) => ({ id: 'f' + (i + 1), text: t, confirmed: true, sources: [] }));\nreturn { json: { facts, pictures: [], snippetCount: 0, specsError: '', wikiError: '', imagesError: '' } };\n"
+      }
+    },
+    {
+      "id": "5f1c0b00-0000-4000-8000-000000000050",
+      "name": "Wiki Search",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1480,
+        900
+      ],
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "method": "GET",
+        "url": "https://en.wikipedia.org/w/api.php",
+        "sendQuery": true,
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "ChiyoAkiDashboard/1.0 (self-hosted n8n workflow; contact: site owner)"
+            }
+          ]
+        },
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "action",
+              "value": "query"
+            },
+            {
+              "name": "list",
+              "value": "search"
+            },
+            {
+              "name": "srsearch",
+              "value": "={{ $('Car Prepare').first().json.wikiQuery }}"
+            },
+            {
+              "name": "srlimit",
+              "value": "6"
+            },
+            {
+              "name": "srnamespace",
+              "value": "0"
+            },
+            {
+              "name": "format",
+              "value": "json"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 25000
+        }
+      }
+    },
+    {
+      "id": "5f1c0b00-0000-4000-8000-000000000051",
+      "name": "Wiki Pick",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1720,
+        900
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "language": "javaScript",
+        "jsCode": "// Car video: choose the Wikipedia article about this exact vehicle (from the search results).\nconst prep = $('Car Prepare').first().json;\nconst j = $('Wiki Search').first().json || {};\nconst list = j.query && Array.isArray(j.query.search) ? j.query.search : [];\nconst words = (s) => String(s).toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 2);\nconst mk = words(prep.make)[0] || '';\nconst md = words(prep.model).sort((a, b) => b.length - a.length)[0] || '';\nlet title = '';\nfor (const x of list) {\n  const t = String(x.title || ''); const l = t.toLowerCase();\n  if (!md || !l.includes(md) || (mk && !l.includes(mk))) continue;\n  if (/^(list of|category)|season|racing|concept|\\bchampionship\\b|\\bproduction\\b/i.test(t)) continue;\n  title = t; break;\n}\nreturn { json: { title, error: j.error ? ((j.error && j.error.message) || 'failed') : '' } };\n"
+      }
+    },
+    {
+      "id": "5f1c0b00-0000-4000-8000-000000000052",
+      "name": "Wiki Page",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1960,
+        900
+      ],
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "method": "GET",
+        "url": "https://en.wikipedia.org/w/api.php",
+        "sendQuery": true,
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "ChiyoAkiDashboard/1.0 (self-hosted n8n workflow; contact: site owner)"
+            }
+          ]
+        },
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "action",
+              "value": "query"
+            },
+            {
+              "name": "prop",
+              "value": "extracts"
+            },
+            {
+              "name": "explaintext",
+              "value": "1"
+            },
+            {
+              "name": "exsectionformat",
+              "value": "plain"
+            },
+            {
+              "name": "redirects",
+              "value": "1"
+            },
+            {
+              "name": "titles",
+              "value": "={{ $json.title || 'Main Page' }}"
+            },
+            {
+              "name": "format",
+              "value": "json"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 25000
+        }
+      }
+    },
+    {
+      "id": "5f1c0b00-0000-4000-8000-000000000035",
+      "name": "Wiki Images",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1480,
+        760
+      ],
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "method": "GET",
+        "url": "https://commons.wikimedia.org/w/api.php",
+        "sendQuery": true,
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "ChiyoAkiDashboard/1.0 (self-hosted n8n workflow; contact: site owner)"
+            }
+          ]
+        },
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "action",
+              "value": "query"
+            },
+            {
+              "name": "generator",
+              "value": "search"
+            },
+            {
+              "name": "gsrsearch",
+              "value": "={{ $('Car Prepare').first().json.wikiQuery }}"
+            },
+            {
+              "name": "gsrnamespace",
+              "value": "6"
+            },
+            {
+              "name": "gsrlimit",
+              "value": "25"
+            },
+            {
+              "name": "prop",
+              "value": "imageinfo"
+            },
+            {
+              "name": "iiprop",
+              "value": "url|size|mime|extmetadata"
+            },
+            {
+              "name": "iiurlwidth",
+              "value": "800"
+            },
+            {
+              "name": "format",
+              "value": "json"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 25000
+        }
+      }
+    },
+    {
+      "id": "5f1c0b00-0000-4000-8000-000000000036",
+      "name": "Web Specs 1",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1720,
+        760
+      ],
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Car Prepare').first().json.searxUrl || 'http://invalid.invalid' }}/search",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "={{ $('Car Prepare').first().json.specQueries[0] }}"
+            },
+            {
+              "name": "format",
+              "value": "json"
+            },
+            {
+              "name": "language",
+              "value": "en"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 25000
+        }
+      }
+    },
+    {
+      "id": "5f1c0b00-0000-4000-8000-000000000037",
+      "name": "Web Specs 2",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1960,
+        760
+      ],
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Car Prepare').first().json.searxUrl || 'http://invalid.invalid' }}/search",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "={{ $('Car Prepare').first().json.specQueries[1] }}"
+            },
+            {
+              "name": "format",
+              "value": "json"
+            },
+            {
+              "name": "language",
+              "value": "en"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 25000
+        }
+      }
+    },
+    {
+      "id": "5f1c0b00-0000-4000-8000-000000000053",
+      "name": "Web Specs 3",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2200,
+        900
+      ],
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Car Prepare').first().json.searxUrl || 'http://invalid.invalid' }}/search",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "={{ $('Car Prepare').first().json.specQueries[2] }}"
+            },
+            {
+              "name": "format",
+              "value": "json"
+            },
+            {
+              "name": "language",
+              "value": "en"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 25000
+        }
+      }
+    },
+    {
+      "id": "5f1c0b00-0000-4000-8000-000000000054",
+      "name": "Web Images 2",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2680,
+        900
+      ],
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Car Prepare').first().json.searxUrl || 'http://invalid.invalid' }}/search",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "={{ $('Car Prepare').first().json.imageQuery2 }}"
+            },
+            {
+              "name": "format",
+              "value": "json"
+            },
+            {
+              "name": "categories",
+              "value": "images"
+            },
+            {
+              "name": "language",
+              "value": "en"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 25000
+        }
+      }
+    },
+    {
+      "id": "5f1c0b00-0000-4000-8000-000000000038",
+      "name": "Web Images",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2200,
+        760
+      ],
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Car Prepare').first().json.searxUrl || 'http://invalid.invalid' }}/search",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "={{ $('Car Prepare').first().json.imageQuery }}"
+            },
+            {
+              "name": "format",
+              "value": "json"
+            },
+            {
+              "name": "categories",
+              "value": "images"
+            },
+            {
+              "name": "language",
+              "value": "en"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 25000
+        }
+      }
+    },
+    {
+      "id": "5f1c0b00-0000-4000-8000-000000000039",
+      "name": "Car Snippets",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2440,
+        760
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "language": "javaScript",
+        "jsCode": "// Car video, step 2: sort what the searches returned into text snippets (for facts) and picture candidates.\nconst prep = $('Car Prepare').first().json;\nconst domain = (u) => { try { return new URL(u).hostname.replace(/^www\\./, ''); } catch (e) { return ''; } };\nconst strip = (h) => String(h == null ? '' : h).replace(/<[^>]*>/g, ' ').replace(/&amp;/g, '&').replace(/\\s+/g, ' ').trim();\nconst mainWord = (prep.model.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 2).sort((a, b) => b.length - a.length)[0]) || prep.model.toLowerCase();\nconst makeWord = prep.make.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)[0] || '';\nconst relevant = (s) => { const l = s.toLowerCase(); return l.includes(mainWord) && (!makeWord || l.includes(makeWord)); };\n\nconst snippets = []; const seen = new Set(); let specsError = '';\nconst yearOk = (txt) => { const ys = (txt.match(/\\b(?:19[89]\\d|20[0-3]\\d)\\b/g) || []).map(Number); const y = Number(prep.year); return !ys.length || !y || ys.some((v) => Math.abs(v - y) <= 1); }; // a snippet that only talks about other years is about another generation\nfor (const n of ['Web Specs 1', 'Web Specs 2', 'Web Specs 3']) {\n  const j = $(n).first().json || {};\n  if (j.error) { specsError = (j.error && j.error.message) || 'search failed'; continue; }\n  for (const x of (Array.isArray(j.results) ? j.results : [])) {\n    const url = String(x.url || ''); const text = strip((x.title || '') + '. ' + (x.content || ''));\n    if (!url || seen.has(url) || !relevant(text) || !yearOk(text)) continue;\n    seen.add(url); snippets.push({ n: snippets.length + 1, domain: domain(url), text: text.slice(0, 420) });\n    if (snippets.length >= 14) break;\n  }\n}\n\nconst pictures = []; const seenImg = new Set(); const seenName = new Set(); let wikiError = '';\nconst nameKey = (u) => { try { return decodeURIComponent(new URL(u).pathname.split('/').pop() || '').toLowerCase().replace(/\\.\\w+$/, '').replace(/[-_]?\\d{2,4}x\\d{2,4}/, '').replace(/[^a-z0-9]/g, ''); } catch (e) { return ''; } };\nconst variantWords = prep.variant.toLowerCase().split(/[^a-z0-9.]+/).filter((w) => w.length >= 3 && !/^\\d+$/.test(w)).slice(0, 3);\nconst score = (text, w, h, free) => {\n  const l = text.toLowerCase(); let sc = 0;\n  if (prep.year && l.includes(prep.year)) sc += 3;\n  const ys = (l.match(/\\b(?:19[89]\\d|20[0-3]\\d)\\b/g) || []).map(Number); if (prep.year && ys.length && ys.every((v) => Math.abs(v - Number(prep.year)) >= 2)) sc -= 3;\n  sc += Math.min(3, variantWords.filter((v) => l.includes(v)).length);\n  if (w) { sc += w >= 1600 ? 3 : w >= 1200 ? 2 : w >= 800 ? 1 : w < 500 ? -3 : 0; if (h && w > h * 1.15) sc += 1; if (h && w < h) sc -= 1; }\n  if (/\\b(logos?|icons?|vector|clipart|toys?|diecast|lego|sketch|drawing|stickers?|wallpapers?|rims?|wheel covers?|tyres?|tires?|seat covers?|accessor\\w*|keychains?|mats?)\\b/.test(l)) sc -= 4;\n  if (free) sc += 1;\n  return sc;\n};\nconst angleOf = (text) => (/interior|dashboard|cockpit|cabin|steering|infotainment|console|seats\\b|rear seat|trunk|boot space/i.test(text) ? 'interior' : 'exterior');\nconst wj = $('Wiki Images').first().json || {};\nif (wj.error) wikiError = (wj.error && wj.error.message) || 'failed';\nconst pages = wj.query && wj.query.pages ? Object.values(wj.query.pages) : [];\nfor (const p of pages) {\n  const ii = p.imageinfo && p.imageinfo[0]; if (!ii || !/^image\\/(jpeg|png)$/.test(ii.mime || '') || (ii.width || 0) < 900) continue;\n  const title = String(p.title || '').replace(/^File:/, '').replace(/\\.\\w+$/, '').replace(/[_]+/g, ' ');\n  const desc = strip(ii.extmetadata && ii.extmetadata.ImageDescription && ii.extmetadata.ImageDescription.value);\n  if (!relevant(title + ' ' + desc)) continue;\n  if (seenImg.has(ii.url)) continue; seenImg.add(ii.url);\n  const em = ii.extmetadata || {};\n  pictures.push({ id: 'w' + (pictures.length + 1), title: title.slice(0, 90), thumbUrl: ii.thumburl || ii.url, fullUrl: ii.url, source: 'Wikimedia Commons', pageUrl: ii.descriptionurl || '', license: strip(em.LicenseShortName && em.LicenseShortName.value).slice(0, 40), author: strip(em.Artist && em.Artist.value).slice(0, 60), rights: 'free', angle: angleOf(title + ' ' + desc), score: score(title + ' ' + desc, ii.width, ii.height, true), width: ii.width || 0 });\n  if (pictures.length >= 8) break;\n}\nlet webCount = 0; let imagesError = '';\nfor (const n of ['Web Images', 'Web Images 2']) {\n  const ij = $(n).first().json || {};\n  if (ij.error) { imagesError = (ij.error && ij.error.message) || 'failed'; continue; }\n  for (const x of (Array.isArray(ij.results) ? ij.results : [])) {\n    const src = String(x.img_src || ''); if (!/^https:\\/\\//i.test(src) || seenImg.has(src)) continue;\n    const title = strip(x.title); if (!relevant(title + ' ' + (x.url || ''))) continue;\n    const k = nameKey(src); if (k && k.length > 6 && seenName.has(k)) continue;\n    const rm = /(\\d{3,5})\\s*[x\\u00d7]\\s*(\\d{3,5})/.exec(String(x.resolution || '')); const w = rm ? Number(rm[1]) : 0; const h = rm ? Number(rm[2]) : 0;\n    seenImg.add(src); if (k) seenName.add(k);\n    pictures.push({ id: 'i' + (++webCount), title: title.slice(0, 90), thumbUrl: String(x.thumbnail_src || src), fullUrl: src, source: domain(x.url || src), pageUrl: String(x.url || ''), license: '', author: '', rights: 'check', angle: n === 'Web Images 2' && angleOf(title + ' ' + src) !== 'interior' ? 'interior' : angleOf(title + ' ' + src), score: score(title + ' ' + (x.url || '') + ' ' + src, w, h, false), width: w });\n    if (webCount >= 16) break;\n  }\n}\n// best first, but a mix: the best exterior pictures, then the best interior ones, then the rest\npictures.sort((a, b) => b.score - a.score);\nconst ext = pictures.filter((p) => p.angle !== 'interior'), inn = pictures.filter((p) => p.angle === 'interior');\nconst ordered = [...ext.slice(0, 4), ...inn.slice(0, 2), ...ext.slice(4), ...inn.slice(2)].slice(0, 14).filter((p) => p.score > -4 || ext.length + inn.length <= 3);\npictures.length = 0; ordered.forEach((p, i) => { p.rank = i + 1; pictures.push(p); });\n// Wikipedia article text (only when it is about this model and this year), cut into paragraphs\nif (prep.details) { snippets.unshift({ n: 0, domain: 'your details', text: prep.details.replace(/\\n+/g, '. ').slice(0, 900) }); snippets.forEach((x, i) => { x.n = i + 1; }); }\nconst corpus = snippets.map((x) => ({ domain: x.domain, text: x.text }));\nif (prep.details) for (const l of prep.details.split('\\n')) corpus.push({ domain: 'your details', text: l });\nlet wikiUsed = ''; let wikiPageError = '';\ntry {\n  const pk = $('Wiki Pick').first().json || {}; const wp = $('Wiki Page').first().json || {};\n  if (wp.error) wikiPageError = (wp.error && wp.error.message) || 'failed';\n  const pg = wp.query && wp.query.pages ? Object.values(wp.query.pages)[0] : null;\n  const text = pg && typeof pg.extract === 'string' && pk.title ? pg.extract : '';\n  if (text) {\n    const head = text.slice(0, 8000); let ok = prep.year && head.includes(prep.year);\n    const rg = head.match(/(\\d{4})\\s*[\\u2013\\-]\\s*(present|\\d{4})/); if (!ok && rg && prep.year) ok = Number(rg[1]) <= Number(prep.year) && (rg[2] === 'present' || Number(rg[2]) >= Number(prep.year));\n    if (ok) { wikiUsed = pk.title; for (const para of text.split(/\\n+/)) { const t = para.replace(/\\s+/g, ' ').trim(); if (t.length >= 25) corpus.push({ domain: 'wikipedia.org', text: t.slice(0, 900) }); if (corpus.length > 260) break; } }\n  }\n} catch (e) { /* no Wikipedia data */ }\nconst prompt = 'You collect car facts from search snippets.\\nVehicle: ' + prep.vehicle + '\\n\\nSnippets:\\n' + snippets.map((s) => '[' + s.n + '] (' + s.domain + ') ' + s.text).join('\\n') +\n  '\\n\\nReturn JSON: {\"facts\":[{\"text\":\"<short fact, max 6 words, e.g. 1.6L petrol engine>\",\"sources\":[<snippet numbers that state it>]}]}\\n' +\n  'Rules: only facts that are written in the snippets and are about THIS vehicle (same year, make, model, variant). Engine, power, transmission, drive, fuel economy, seats, safety only if stated. List EVERY snippet number that states the fact. At most 8 facts. No prices, no marketing words.';\nreturn { json: { snippets, corpus, pictures, prompt, specsError, wikiError, imagesError, wikiUsed, wikiPageError } };\n"
+      }
+    },
+    {
+      "id": "5f1c0b00-0000-4000-8000-000000000040",
+      "name": "Car Facts AI",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2680,
+        760
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000,
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.ollamaUrl }}/api/generate",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: $('Car Prepare').first().json.ollamaModel, prompt: $('Car Snippets').first().json.prompt, stream: false, format: 'json', options: { temperature: 0.4 } }) }}",
+        "options": {
+          "timeout": 180000
+        }
+      }
+    },
+    {
+      "id": "5f1c0b00-0000-4000-8000-000000000041",
+      "name": "Car Parse",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2920,
+        760
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "language": "javaScript",
+        "jsCode": "// Car video, step 3: keep only facts that really appear in the snippets they cite. A fact seen on 2 different sites is \"confirmed\".\nconst sn = $('Car Snippets').first().json;\nconst prep = $('Car Prepare').first().json;\nconst ai = $input.item.json || {};\nconst clean = (v, n) => String(v == null ? '' : v).replace(/https?:\\/\\/\\S+|www\\.\\S+/gi, ' ').replace(/[\\w.+-]+@[\\w-]+\\.[\\w.-]+/g, ' ').replace(/\\+?\\d[\\d\\s().-]{7,}\\d/g, ' ').replace(/#[\\p{L}\\p{N}_]+/gu, ' ').replace(/\\s+/g, ' ').trim().slice(0, n);\nlet data = null;\ntry { let t = String(ai.response || '').trim().replace(/^```(?:json)?/i, '').replace(/```$/, '').trim(); const a = t.indexOf('{'), b = t.lastIndexOf('}'); if (a >= 0 && b > a) data = JSON.parse(t.slice(a, b + 1)); } catch (e) { data = null; }\nconst norm = (s) => s.toLowerCase().replace(/,/g, '');\n\n// ---- facts read directly from the text with fixed patterns (no AI): they cannot be invented\nconst NUMW = { five: 5, seven: 7, six: 6, four: 4, three: 3, two: 2, eight: 8 };\nconst RULES = [\n  { key: 'engine', re: /\\b(\\d\\.\\d)\\s?-?\\s?(?:l|litre|liter)\\b(?!\\s?\\/)/gi, val: (m) => (Number(m[1]) >= 0.6 && Number(m[1]) <= 8.5 ? m[1] : ''), label: (v, w) => { const d = (/\\b(twin-turbo|turbocharged|turbo|plug-in hybrid|hybrid|diesel|supercharged)\\b/i.exec(w) || [])[1]; const c = /\\bV(6|8|10|12)\\b/.exec(w); return v + 'L' + (d ? ' ' + d.toLowerCase().replace('turbocharged', 'turbo') : '') + (c ? ' V' + c[1] : '') + ' engine'; } },\n  { key: 'power', re: /\\b(\\d{2,4})\\s?(?:hp|bhp|ps|horsepower)\\b/gi, val: (m) => (Number(m[1]) >= 40 && Number(m[1]) <= 1500 ? m[1] : ''), label: (v) => v + ' hp' },\n  { key: 'kw', re: /\\b(\\d{2,4})\\s?kw\\b/gi, val: (m) => (Number(m[1]) >= 30 && Number(m[1]) <= 1100 ? m[1] : ''), label: (v) => v + ' kW' },\n  { key: 'torque', re: /\\b(\\d{2,4})\\s?n[\\u00b7\\u22c5.]?m\\b/gi, val: (m) => (Number(m[1]) >= 50 && Number(m[1]) <= 2500 ? m[1] : ''), label: (v) => v + ' Nm torque' },\n  { key: 'gearbox', re: /\\b(\\d{1,2})[- ]speed\\s+(automatic|manual|dual-clutch|dct|cvt)\\b/gi, val: (m) => (Number(m[1]) >= 4 && Number(m[1]) <= 11 ? m[1] + '-speed ' + m[2].toLowerCase().replace('dct', 'dual-clutch') : ''), label: (v) => v },\n  { key: 'gearbox', re: /\\b(e-?cvt|cvt)\\b/gi, val: (m) => (/^e/i.test(m[1]) ? 'e-CVT' : 'CVT automatic'), label: (v) => v },\n  { key: 'drive', re: /\\b(all-wheel[- ]drive|awd|four-wheel[- ]drive|4wd|front-wheel[- ]drive|fwd|rear-wheel[- ]drive|rwd)\\b/gi, val: (m) => { const t = m[1].toLowerCase(); return /all|awd/.test(t) ? 'All-wheel drive' : /four|4wd/.test(t) ? 'Four-wheel drive' : /front|fwd/.test(t) ? 'Front-wheel drive' : 'Rear-wheel drive'; }, label: (v) => v },\n  { key: 'accel', re: /\\b0\\s?[-\\u2013]\\s?100\\s?(?:km\\/h|kph)[^.\\d]{0,25}?(\\d{1,2}(?:\\.\\d)?)\\s?(?:s|sec|seconds)\\b/gi, val: (m) => (Number(m[1]) >= 2 && Number(m[1]) <= 20 ? m[1] : ''), label: (v) => '0-100 km/h in ' + v + ' s' },\n  { key: 'range', re: /\\b(\\d{3,4})\\s?km\\s+(?:of\\s+)?(?:wltp\\s+)?range\\b/gi, val: (m) => (Number(m[1]) >= 100 && Number(m[1]) <= 1500 ? m[1] : ''), label: (v) => 'Up to ' + v + ' km range' },\n  { key: 'range', re: /\\brange\\b[^.\\d]{0,30}?(\\d{3,4})\\s?km\\b/gi, val: (m) => (Number(m[1]) >= 100 && Number(m[1]) <= 1500 ? m[1] : ''), label: (v) => 'Up to ' + v + ' km range' },\n  { key: 'battery', re: /\\b(\\d{2,3}(?:\\.\\d)?)\\s?kwh\\b/gi, val: (m) => (Number(m[1]) >= 5 && Number(m[1]) <= 250 ? m[1] : ''), label: (v) => v + ' kWh battery' },\n  { key: 'economy', re: /\\b(\\d{1,2}\\.\\d)\\s?l\\/100\\s?km\\b/gi, val: (m) => (Number(m[1]) >= 1.5 && Number(m[1]) <= 20 ? m[1] : ''), label: (v) => v + ' L/100 km' },\n  { key: 'seats', re: /\\b(five|six|seven|eight|[2-9])[- ]seat(?:s|er)?\\b/gi, val: (m) => String(NUMW[m[1].toLowerCase()] || m[1]), label: (v) => v + '-seat layout' },\n  { key: 'screen', re: /\\b(\\d{1,2}(?:\\.\\d{1,2})?)[- ]inch\\s+(?:touchscreen|infotainment|multimedia|display|screen)/gi, val: (m) => (Number(m[1]) >= 6 && Number(m[1]) <= 20 ? m[1] : ''), label: (v) => v + '-inch touchscreen' },\n];\nconst FEATURES = [[/panoramic (?:sun|moon)?roof|panoramic glass roof/i, 'Panoramic sunroof'], [/adaptive cruise/i, 'Adaptive cruise control'], [/wireless (?:apple )?carplay/i, 'Wireless CarPlay'], [/wireless (?:phone )?charg/i, 'Wireless phone charging'], [/(?:360|surround)[- ](?:degree )?(?:view )?camera|surround[- ]view/i, '360-degree camera'], [/head-?up display/i, 'Head-up display'], [/ventilated (?:front )?seats/i, 'Ventilated seats'], [/heated (?:front )?seats/i, 'Heated seats'], [/blind[- ]spot/i, 'Blind-spot monitoring'], [/lane[- ](?:keep|keeping|departure|centering|tracing)/i, 'Lane assist']];\nconst ORDER = ['engine', 'power', 'kw', 'torque', 'gearbox', 'drive', 'accel', 'range', 'battery', 'economy', 'seats', 'screen'];\nfunction extract(corpus) {\n  const seenKeys = new Map(); // key -> value -> {domains:Set,label}\n  const put = (key, value, domain, label) => { if (!value) return; const m = seenKeys.get(key) || new Map(); const e = m.get(value) || { domains: new Set(), label }; e.domains.add(domain); m.set(value, e); seenKeys.set(key, m); };\n  for (const c of corpus) {\n    const text = String(c.text || '');\n    for (const r of RULES) { r.re.lastIndex = 0; let m; while ((m = r.re.exec(text))) { const v = r.val(m); if (v) put(r.key, v, c.domain, r.label(v, text.slice(Math.max(0, m.index - 60), m.index + m[0].length + 60))); if (m.index === r.re.lastIndex) r.re.lastIndex++; } }\n    for (const [re, label] of FEATURES) if (re.test(text)) put('feat:' + label, label, c.domain, label);\n  }\n  const out = [];\n  const pick = (key) => { const m = seenKeys.get(key); if (!m) return null; const best = [...m.entries()].sort((a, b) => b[1].domains.size - a[1].domains.size)[0]; const tie = [...m.values()].filter((x) => x.domains.size === best[1].domains.size).length > 1;\n    return { text: best[1].label, confirmed: best[1].domains.size >= 2 && !tie, sources: [...best[1].domains] }; };\n  for (const k of ORDER) { if (k === 'kw' && seenKeys.has('power')) continue; const f = pick(k); if (f) out.push({ ...f, key: k }); }\n  const feats = [...seenKeys.keys()].filter((k) => k.startsWith('feat:')).map(pick).filter(Boolean).sort((a, b) => Number(b.confirmed) - Number(a.confirmed)).slice(0, 3);\n  return out.concat(feats);\n}\n// lines the person typed about the vehicle: short lines are taken as they are (they are the person's own words)\nconst userFacts = [];\nfor (const line of String(prep.details || '').split('\\n')) {\n  for (const part of line.split(/[\\u2022\\u00b7\\u2714\\u2705\\u26a1\\u27a4\\u25ba\\u25aa\\u25cf*|;]|\\s[-\\u2013]\\s/)) {\n    const t = clean(part.replace(/^[\\s\\p{Extended_Pictographic}\\p{P}]+/u, ''), 60);\n    if (t.length >= 3 && t.length <= 60 && /\\p{L}{3}/u.test(t) && !/^[\\d\\s.,]+$/.test(t) && !prep.blockWords.some((w) => t.toLowerCase().includes(w)) && !userFacts.some((f) => f.text.toLowerCase() === t.toLowerCase())) userFacts.push({ text: t, confirmed: true, sources: ['your details'] });\n  }\n}\nconst userKeys = new Set(); for (const f of userFacts) for (const r of RULES) { r.re.lastIndex = 0; if (r.re.test(f.text)) userKeys.add(r.key); r.re.lastIndex = 0; }\nif (userKeys.has('power')) userKeys.add('kw');\nconst fromText = extract(Array.isArray(sn.corpus) ? sn.corpus : []).filter((f) => !prep.blockWords.some((w) => f.text.toLowerCase().includes(w)) && !userKeys.has(f.key));\nconst facts = []; const seen = new Set();\nfor (const f of userFacts.slice(0, 8)) { facts.push(f); seen.add(f.text.toLowerCase()); }\nconst haveKeys = new Set([...fromText.map((f) => f.key), ...userKeys]); if (haveKeys.has('power')) haveKeys.add('kw');\nconst sameKind = (t) => RULES.some((r) => { r.re.lastIndex = 0; const hit = r.re.test(t); r.re.lastIndex = 0; return hit && haveKeys.has(r.key); });\nfor (const f of fromText) { facts.push({ text: f.text, confirmed: f.confirmed, sources: f.sources }); seen.add(f.text.toLowerCase()); }\nconst haveNums = () => new Set(facts.map((f) => f.text).join(' ').match(/\\d+(?:[.,]\\d+)?/g) || []);\nfor (const f of (data && Array.isArray(data.facts) ? data.facts : [])) {\n  const raw = String((f && f.text) || '').replace(/\\s+/g, ' ').trim();\n  const text = clean(raw, 50); if (text.length < 3 || text !== raw.slice(0, 50) || seen.has(text.toLowerCase())) continue;\n  if (sameKind(text)) continue; // the pattern reader already found this kind of detail\n  { const tn = text.match(/\\d+(?:[.,]\\d+)?/g) || []; if (tn.length && tn.every((x) => haveNums().has(x))) continue; } // same number is already listed // text with contact details in it is thrown away\n  if (prep.blockWords.some((w) => text.toLowerCase().includes(w))) continue;\n  const cited = [...new Set((Array.isArray(f.sources) ? f.sources : []).map(Number).filter((n) => Number.isInteger(n) && n >= 1 && n <= sn.snippets.length))].map((n) => sn.snippets[n - 1]);\n  if (!cited.length) continue;\n  const hay = cited.map((c) => norm(c.text)).join(' ');\n  const nums = text.match(/\\d+(?:[.,]\\d+)?/g) || [];\n  const words = text.toLowerCase().split(/[^a-z]+/).filter((w) => w.length >= 4);\n  const ok = nums.length ? nums.every((x) => hay.includes(norm(x))) : words.some((w) => hay.includes(w));\n  if (!ok) continue; // not written in the cited text: the AI made it up\n  const domains = [...new Set(cited.map((c) => c.domain).filter(Boolean))];\n  seen.add(text.toLowerCase());\n  facts.push({ text, confirmed: domains.length >= 2, sources: domains });\n}\nfacts.sort((a, b) => Number(b.confirmed) - Number(a.confirmed)); // stable: the person's own lines stay first\nconst fromAi = facts.length - fromText.length;\nreturn { json: { facts: facts.slice(0, userFacts.length ? 10 : 8).map((f, i) => ({ id: 'f' + (i + 1), ...f })), pictures: sn.pictures, snippetCount: sn.snippets.length, wikiUsed: sn.wikiUsed, wikiPageError: sn.wikiPageError, corpusCount: (sn.corpus || []).length, specsError: sn.specsError, wikiError: sn.wikiError, imagesError: sn.imagesError } };\n"
+      }
+    },
+    {
+      "id": "5f1c0b00-0000-4000-8000-000000000042",
+      "name": "Car Suggest 1",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3160,
+        620
+      ],
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "method": "GET",
+        "url": "https://suggestqueries.google.com/complete/search",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "client",
+              "value": "firefox"
+            },
+            {
+              "name": "hl",
+              "value": "en"
+            },
+            {
+              "name": "q",
+              "value": "={{ $('Car Prepare').first().json.hashQueries[0] || '' }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 10000,
+          "response": {
+            "response": {
+              "responseFormat": "text"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "5f1c0b00-0000-4000-8000-000000000043",
+      "name": "Car Suggest 2",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3400,
+        620
+      ],
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "method": "GET",
+        "url": "https://suggestqueries.google.com/complete/search",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "client",
+              "value": "firefox"
+            },
+            {
+              "name": "hl",
+              "value": "en"
+            },
+            {
+              "name": "q",
+              "value": "={{ $('Car Prepare').first().json.hashQueries[1] || '' }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 10000,
+          "response": {
+            "response": {
+              "responseFormat": "text"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "5f1c0b00-0000-4000-8000-000000000044",
+      "name": "Car Suggest 3",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3640,
+        620
+      ],
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "method": "GET",
+        "url": "https://suggestqueries.google.com/complete/search",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "client",
+              "value": "firefox"
+            },
+            {
+              "name": "hl",
+              "value": "en"
+            },
+            {
+              "name": "q",
+              "value": "={{ $('Car Prepare').first().json.hashQueries[2] || '' }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 10000,
+          "response": {
+            "response": {
+              "responseFormat": "text"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "5f1c0b00-0000-4000-8000-000000000045",
+      "name": "Car Collect",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3880,
+        620
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "language": "javaScript",
+        "jsCode": "// Car video: hashtag candidates from what people search for in the region, and the prompt for the voiceover.\nconst prep = $('Car Prepare').first().json;\nlet fx; try { fx = $('Car Parse').first().json; } catch (e) { fx = $('Car Rewrite Facts').first().json; }\nconst lists = [];\nfor (const n of ['Car Suggest 1', 'Car Suggest 2', 'Car Suggest 3']) {\n  try { const j = $(n).first().json || {}; const a = JSON.parse(j.data); if (Array.isArray(a) && Array.isArray(a[1])) lists.push(a[1].map(String)); } catch (e) { /* none */ }\n}\nconst words = (s) => s.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);\nconst baseWords = words(prep.base);\nconst seen = new Set(); const keywords = [];\nconst max = Math.max(0, ...lists.map((l) => l.length));\nfor (let i = 0; i < max; i++) for (const l of lists) { const s = l[i]; if (!s) continue; const k = s.toLowerCase().trim(); if (seen.has(k) || (baseWords.length && !baseWords.some((w) => k.includes(w)))) continue; seen.add(k); keywords.push(k); }\nconst camel = (s) => s.split(/[^\\p{L}\\p{N}]+/u).filter(Boolean).map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join('');\nconst tags = []; const add = (t) => { const x = '#' + t.replace(/^#/, ''); if (/^#[\\p{L}\\p{N}_]{3,30}$/u.test(x) && !tags.some((y) => y.toLowerCase() === x.toLowerCase())) tags.push(x); };\nif (prep.base) add(camel(prep.base)); if (prep.make) add(camel(prep.make));\nfor (const k of keywords.slice(0, 6)) { const w = k.split(/\\s+/); if (w.length <= 4) add(camel(k)); }\nif (prep.country) { add(camel(prep.country) + 'Cars'); add('CarsForSale' + camel(prep.country)); }\nadd('CarsForSale');\nconst hashtags = tags.slice(0, 6);\nconst lines = fx.facts.filter((f) => f.confirmed).concat(fx.facts.filter((f) => !f.confirmed)).slice(0, 6).map((f) => f.text);\nconst prompt = 'You write the voiceover for a 20 second Facebook Reel that shows a car for sale, read by an excited, confident male presenter. Style: short, punchy, benefit-led sentences, like a great car salesman on camera.\\n' +\n  'Vehicle: ' + prep.vehicle + '\\nFacts (use ONLY these, never add other facts or numbers): ' + (lines.join('; ') || 'none') + '\\nBuyers in: ' + (prep.country || 'worldwide') + '\\n\\n' +\n  'Return JSON: {\"hook\":\"<attention-grabbing opening line, max 8 words, no numbers>\",\"lines\":[\"<one energetic spoken line per fact, max 9 words>\"]}\\n' +\n  'Style example (different car, do not copy its facts): facts \"3.0L turbo engine; 340 hp; Panoramic sunroof\" -> {\"hook\":\"Power meets pure luxury!\",\"lines\":[\"Under the hood: a 3.0L turbo engine!\",\"340 horsepower. Feel every one of them!\",\"And a panoramic sunroof to top it off!\"]}\\n' +\n  'Rules: one line per fact, same order; keep every number exactly as given; turn the fact into what the driver gets, but never claim anything that is not in the facts; no prices, phone numbers, websites, company names, hashtags or emoji.';\nreturn { json: { keywords, hashtags, lines, prompt, searchWorked: lists.length > 0 } };\n"
+      }
+    },
+    {
+      "id": "5f1c0b00-0000-4000-8000-000000000046",
+      "name": "Car Script AI",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4120,
+        620
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000,
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.ollamaUrl }}/api/generate",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: $('Car Prepare').first().json.ollamaModel, prompt: $('Car Collect').first().json.prompt, stream: false, format: 'json', options: { temperature: 0.4 } }) }}",
+        "options": {
+          "timeout": 180000
+        }
+      }
+    },
+    {
+      "id": "5f1c0b00-0000-4000-8000-000000000047",
+      "name": "Car Build",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4360,
+        620
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "language": "javaScript",
+        "jsCode": "// Car video, last step: the answer for the dashboard (details, pictures, voiceover lines and the Facebook caption).\nconst prep = $('Car Prepare').first().json;\nlet fx; try { fx = $('Car Parse').first().json; } catch (e) { fx = $('Car Rewrite Facts').first().json; }\nconst col = $('Car Collect').first().json;\nconst ai = $input.item.json || {};\nif (!prep.ok) return { json: { ok: false, error: prep.error } };\nconst research = prep.route === 'carresearch';\nif (research && !fx.facts.length && !fx.pictures.length) {\n  const why = fx.specsError || fx.imagesError ? ' The search engine did not answer (' + (fx.specsError || fx.imagesError) + '). Check SearXNG.' : '';\n  return { json: { ok: false, error: 'I found no details and no pictures for \"' + prep.vehicle + '\".' + why + ' Check the spelling, or try without the variant.' } };\n}\nconst strip = (v, n) => String(v == null ? '' : v).replace(/https?:\\/\\/\\S+|www\\.\\S+/gi, ' ').replace(/[\\w.+-]+@[\\w-]+\\.[\\w.-]+/g, ' ').replace(/\\+?\\d[\\d\\s().-]{7,}\\d/g, ' ').replace(/#[\\p{L}\\p{N}_]+/gu, ' ').replace(/\\s+/g, ' ').trim().slice(0, n);\nconst blocked = (s) => prep.blockWords.some((w) => s.toLowerCase().includes(w));\nlet data = null;\ntry { let t = String(ai.response || '').trim().replace(/^```(?:json)?/i, '').replace(/```$/, '').trim(); const a = t.indexOf('{'), b = t.lastIndexOf('}'); if (a >= 0 && b > a) data = JSON.parse(t.slice(a, b + 1)); } catch (e) { data = null; }\nconst facts = col.lines.slice(0, 6);\nconst allowed = (prep.vehicle + ' ' + facts.join(' ')).toLowerCase();\nconst wc = (s) => s.split(/\\s+/).filter(Boolean).length;\nconst numbersOk = (s) => (s.match(/\\d+(?:[.,]\\d+)?/g) || []).every((n) => allowed.includes(n.toLowerCase()));\nconst sentence = (s) => { const t = s.replace(/[.!?:;,\\s]+$/, ''); const end = /[!?]\\s*$/.test(s) ? s.trim().slice(-1) : '.'; return t ? t.charAt(0).toUpperCase() + t.slice(1) + end : ''; };\nconst good = (s) => s && wc(s) >= 2 && wc(s) <= 12 && !blocked(s) && numbersOk(s);\nlet usedFallback = false;\nconst hooks = ['Meet the ' + prep.vehicle + '!', 'Say hello to the ' + prep.vehicle + '!', 'Check out this ' + prep.vehicle + '!', 'This is the ' + prep.vehicle + '!'];\nconst lower1 = (t) => t.charAt(0).toLowerCase() + t.slice(1);\nconst punch = (t, k) => { // energetic wording for the details, without adding anything that is not in them\n  let m;\n  if (/\\bengine\\b/i.test(t)) return k % 2 ? 'Under the hood: a ' + t + '!' : 'Powered by a ' + t + '!';\n  if ((m = /^(\\d+) hp$/i.exec(t))) return k % 2 ? 'Packing ' + t + '!' : m[1] + ' hp. Pure power!';\n  if ((m = /^(\\d+) kW$/i.exec(t))) return 'Packing ' + t + ' of power!';\n  if ((m = /^(\\d+) Nm torque$/i.exec(t))) return 'And ' + m[1] + ' Nm of torque!';\n  if (/speed|cvt|dual-clutch|automatic|manual/i.test(t)) return 'Smooth shifting with ' + (/^e-?cvt|^cvt/i.test(t) ? 'a ' : 'an ').replace('an ', /^\\d/.test(t) ? 'an ' : 'a ') + t + (/transmission|gearbox/i.test(t) ? '' : ' transmission') + '!';\n  if (/drive$/i.test(t)) return t + ' for confident grip!';\n  if (/^0-100/i.test(t)) return t + '!';\n  if (/range$/i.test(t)) return t.replace(/ range$/i, '') + ' of range!';\n  if (/battery$/i.test(t)) return 'Backed by a ' + t + '!';\n  if (/L\\/100 km$|mpg$/i.test(t)) return 'And efficient: ' + t + '!';\n  if (/-seat/i.test(t)) return 'Room for everyone: a ' + t.replace(/ layout$/i, '') + ' layout!';\n  if (/touchscreen|display|screen/i.test(t)) return 'Stay connected with a ' + t + '!';\n  return k % 2 ? 'Plus ' + lower1(t) + '!' : 'And ' + lower1(t) + '!';\n};\nlet hook = data ? strip(data.hook, 80) : '';\nif (!good(hook) || wc(hook) > 9) { hook = ''; }\nlet lines = [];\nif (data && Array.isArray(data.lines)) lines = data.lines.map((l) => strip(l, 90)).filter(good).slice(0, facts.length || 6);\nif (facts.length && lines.length < Math.min(facts.length, 2)) { lines = []; }\nif (!hook) { usedFallback = true; hook = hooks[(prep.vehicle.length + facts.length) % hooks.length]; }\nif (!lines.length) { usedFallback = usedFallback || facts.length > 0; lines = facts.map((f, k) => punch(f, k)); }\nconst mt = prep.model.split(/\\s+/).filter(Boolean); const modelWord = ((mt[0] || '').length >= 3 ? mt[0] : mt.join('')).replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 12) || 'INFO';\nconst cta = 'Want the full details? Comment ' + modelWord + (prep.phone ? ' or message us on WhatsApp.' : ' or send us a message.');\nconst script = [sentence(hook), ...lines.map(sentence), cta].filter(Boolean);\nconst cap = [];\ncap.push(hook.replace(/[.!?]+$/, '') + ' \ud83d\ude97');\nconst shown = facts.slice(0, 5);\ncap.push(shown.length >= 3 ? shown.length + ' facts about the ' + prep.vehicle + ':' : 'The ' + prep.vehicle + ':');\nif (shown.length) cap.push(...shown.map((s) => '\u26a1 ' + s));\ncap.push('', (prep.country ? 'Looking for a ' + prep.vehicle + ' in ' + prep.country + '? ' : 'Want the full details? ') + 'Comment ' + modelWord + (prep.phone ? ' or WhatsApp ' + prep.phone : ' or send us a message') + (prep.country ? ' for the full details.' : '.'));\ncap.push('', col.hashtags.join(' '));\nconst out = { ok: true, vehicle: prep.vehicle, voiceover: script.join('\\n'), hook, caption: cap.join('\\n'), hashtags: col.hashtags, keywords: col.keywords.slice(0, 8), searchWorked: col.searchWorked, usedFallback };\nconst notes = [];\nif (research) {\n  if (!fx.facts.length) notes.push('No details could be confirmed from the search results. Add the details yourself.');\n  if (!fx.facts.length || fx.specsError) notes.push((fx.specsError ? 'The SearXNG web search failed (' + String(fx.specsError).slice(0, 80) + '). ' : '') + (fx.wikiUsed ? 'Details came from Wikipedia only.' : 'Wikipedia had no article for this exact year and model either.'));\n  if (fx.facts.length && !fx.facts.some((f) => f.confirmed)) notes.push('No detail was confirmed by two websites. Check each line before you use it.');\n  if (!fx.pictures.length) notes.push('No pictures were found. Upload your own.');\n  Object.assign(out, { facts: fx.facts, pictures: fx.pictures, warnings: notes.filter(Boolean) });\n}\nreturn { json: out };\n"
+      }
+    }
+  ],
+  "connections": {
+    "Webhook Make": {
+      "main": [
+        [
+          {
+            "node": "Tag Make",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tag Make": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook Config": {
+      "main": [
+        [
+          {
+            "node": "Tag Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tag Config": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook Check": {
+      "main": [
+        [
+          {
+            "node": "Tag Check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tag Check": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Is Config?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Config?": {
+      "main": [
+        [
+          {
+            "node": "Config Out",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Is Check?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Check?": {
+      "main": [
+        [
+          {
+            "node": "Check Ollama",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Is Car Research?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Ollama": {
+      "main": [
+        [
+          {
+            "node": "Check Suggest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Suggest": {
+      "main": [
+        [
+          {
+            "node": "Check SearXNG",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check SearXNG": {
+      "main": [
+        [
+          {
+            "node": "Check Wikimedia",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Wikimedia": {
+      "main": [
+        [
+          {
+            "node": "Check Out",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Car Research?": {
+      "main": [
+        [
+          {
+            "node": "Car Prepare",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Is Car Script?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Car Script?": {
+      "main": [
+        [
+          {
+            "node": "Car Prepare",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook Car Research": {
+      "main": [
+        [
+          {
+            "node": "Tag Car Research",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tag Car Research": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook Car Script": {
+      "main": [
+        [
+          {
+            "node": "Tag Car Script",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tag Car Script": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Car Prepare": {
+      "main": [
+        [
+          {
+            "node": "Is Car Rewrite?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Car Rewrite?": {
+      "main": [
+        [
+          {
+            "node": "Car Rewrite Facts",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wiki Search",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wiki Search": {
+      "main": [
+        [
+          {
+            "node": "Wiki Pick",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wiki Pick": {
+      "main": [
+        [
+          {
+            "node": "Wiki Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wiki Page": {
+      "main": [
+        [
+          {
+            "node": "Wiki Images",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Car Rewrite Facts": {
+      "main": [
+        [
+          {
+            "node": "Car Suggest 1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wiki Images": {
+      "main": [
+        [
+          {
+            "node": "Web Specs 1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Web Specs 1": {
+      "main": [
+        [
+          {
+            "node": "Web Specs 2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Web Specs 2": {
+      "main": [
+        [
+          {
+            "node": "Web Specs 3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Web Specs 3": {
+      "main": [
+        [
+          {
+            "node": "Web Images",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Web Images": {
+      "main": [
+        [
+          {
+            "node": "Web Images 2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Web Images 2": {
+      "main": [
+        [
+          {
+            "node": "Car Snippets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Car Snippets": {
+      "main": [
+        [
+          {
+            "node": "Car Facts AI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Car Facts AI": {
+      "main": [
+        [
+          {
+            "node": "Car Parse",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Car Parse": {
+      "main": [
+        [
+          {
+            "node": "Car Suggest 1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Car Suggest 1": {
+      "main": [
+        [
+          {
+            "node": "Car Suggest 2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Car Suggest 2": {
+      "main": [
+        [
+          {
+            "node": "Car Suggest 3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Car Suggest 3": {
+      "main": [
+        [
+          {
+            "node": "Car Collect",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Car Collect": {
+      "main": [
+        [
+          {
+            "node": "Car Script AI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Car Script AI": {
+      "main": [
+        [
+          {
+            "node": "Car Build",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare": {
+      "main": [
+        [
+          {
+            "node": "Ollama Extract",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ollama Extract": {
+      "main": [
+        [
+          {
+            "node": "Parse Extract",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Extract": {
+      "main": [
+        [
+          {
+            "node": "Suggest 1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Suggest 1": {
+      "main": [
+        [
+          {
+            "node": "Suggest 2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Suggest 2": {
+      "main": [
+        [
+          {
+            "node": "Suggest 3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Suggest 3": {
+      "main": [
+        [
+          {
+            "node": "Collect Suggestions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collect Suggestions": {
+      "main": [
+        [
+          {
+            "node": "Ollama Pick",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ollama Pick": {
+      "main": [
+        [
+          {
+            "node": "Build Post",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": [],
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

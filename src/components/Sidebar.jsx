@@ -6,6 +6,7 @@ const OTHER = [
   { path: '/market-research', label: 'Market research', Icon: IconGlobe },
   { path: '/japan-cnf', label: 'Japan price (CNF)', Icon: IconCalc },
   { path: '/facebook-reposts', label: 'Facebook reposts', Icon: IconRepeat },
+  { path: '/car-video', label: 'Car video', Icon: IconCar },
   { path: '/whatsapp', label: 'WhatsApp sales AI', Icon: IconChat },
 ];
 

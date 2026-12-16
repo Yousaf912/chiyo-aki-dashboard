@@ -183,3 +183,83 @@ How the workflow (`n8n/market-research-workflow.json`, webhook `market-research`
 Settings: `N8N_MARKET_PATH` in `.env`, SearXNG (free) or Serper (Settings page) as the search provider, Gemini credential in the two Gemini nodes (the second, "Gemini - Research Backup", runs only if the first model fails or returns nothing).
 Reports are saved in `data/market-reports.json`. A government website is recognised automatically; add other official sites (a central bank, a port authority) in the form.
 Limits: PDF files are not read (only their search text), and websites that block n8n cannot be read. Always confirm duty rates with the customs authority before quoting them to a customer.
+
+## Facebook reposts menu
+
+You cannot read the company's Facebook page (no access to its token), so this menu works from what you give it: **the company's photo or video and its caption**. The AI turns the long caption into a short, clean post about the vehicle, and you publish it on **your** page.
+
+### How to use it
+1. Open **Facebook reposts**. Under **New post** choose the **photo or video** (photo up to 15 MB, video up to 200 MB; leave it empty for a text-only post).
+2. Paste the **company caption** as it is.
+3. Enter your **country or region** (for example Dubai, Kenya, Australia) and the **phone number** to show on the post. Both are remembered.
+4. Press **Write post**. The draft appears below with your photo or video. Edit the text if you like.
+5. Press **Publish**. **Write again** rewrites it (for example after changing the region). **Discard** deletes the draft and its file.
+
+### What the post looks like
+```
+🚙 2026 Kia Sorento Hybrid
+Electrified strength, refined to impress
+
+✔ 1.6L turbo hybrid
+✔ 6-speed automatic
+✔ Premium SUV
+
+📞 +971 55 123 4567
+
+#KiaSorentoDubai #KiaSorento #Kia #CarsForSaleDubai #DubaiCars #KiaSorentoForSale
+```
+Short, about the vehicle and its specifications. Phone numbers, e-mails, links, social media lines, hashtags and company details of the original caption are removed before the AI sees it, and again from its answer. **More options** has a list of words to always remove (default: the Chiyo Aki names) and the Ollama model.
+
+### Keywords and hashtags
+For your region the workflow looks up what people actually search for (Google search suggestions, free, no key) about that vehicle, for example "kia sorento hybrid price dubai". The most searched phrases become the hashtag candidates and the AI picks the best six. These are search-based hashtags, **not live Facebook hashtag rankings** (Facebook does not publish those). If the search is unavailable the post still works with basic hashtags.
+
+### Set up (once) - nothing is typed inside n8n
+1. In n8n: **Import from file** -> `n8n/facebook-post-maker-workflow.json`, then switch the workflow **Active** (Publish).
+2. In the dashboard open **Settings > Facebook reposts**: enter **your page ID**, **your page access token** and the **Ollama address**, then **Save settings**. The dashboard sends the Ollama address to n8n and makes its own secret key; you never type it.
+3. Press **Check Facebook connection**. Each line says OK or Problem with the reason (wrong token, Ollama not running, model missing, keyword search blocked).
+4. If n8n runs in Docker and Ollama on the PC, keep the Ollama address `http://host.docker.internal:11434` and run `ollama pull llama3.2` once.
+
+Your page token needs `pages_manage_posts`, `pages_read_engagement` and `pages_show_list`. It is saved only on this computer (`data/settings.json`) and is **never sent to n8n**; the browser only sees its last 4 characters. Photos and videos are kept in `data/fbmedia/` until you discard the draft. If you import the workflow again later, press **Send to n8n again** in Settings.
+
+### Notes
+- Webhook paths: `/webhook/fbpost-make`, `fbpost-config`, `fbpost-check` (change the start with `N8N_POST_PATH`, default `/webhook/fbpost`). Once set up, every call needs the dashboard's key.
+- Demo mode (`DEMO_MODE=1`) writes simple sample posts without n8n; nothing is posted.
+
+## Car video menu
+
+Type a vehicle (make, model, year, optional variant, country). The menu finds its details and pictures, writes a short caption, and can make a **vertical video (1080 x 1920) with an energetic English male voiceover** for Facebook Reels.
+
+### How to use it
+0. **Once:** open **Banner and last screen** at the top of the page (press Edit). Upload your **company logo** and **your photo**, and type company name, your name, role, email or website, WhatsApp number, the last-screen headline and up to three tick points. Press **Save banner details**. They are used in every video. The phone number is also used in captions.
+1. Open **Car video**, fill the form and press **Find details and pictures** (one to two minutes). The box **Details or caption of this vehicle** is optional: paste a caption or spec list and the AI takes the facts from it (shown with the source "your details") and still searches the web. Prices, phone numbers, emails and links in your text are ignored.
+2. **Details to use**: tick the lines you want. **Confirmed by 2 sites** means two different websites state it; **1 source** means check it yourself. Details come from Wikipedia and web search; they are read from the text with fixed patterns (engine, power, torque, gearbox, drive, range, seats, screen, main features), so nothing is invented. Add your own lines if you like.
+3. **Pictures**: the best matches are ticked first (exterior shots, then two interior ones). Pictures of other model years, logos, icons and toys are pushed down, and sharper pictures rank higher. Each shows **Exterior** or **Interior**. Tick the ones to use and put them in order. **Free licence** (Wikimedia Commons, author and licence shown) can be used; **Check rights** pictures come from other websites: use them only with permission. You can also **upload your own** (best quality, no rights problem).
+4. **Script**: one line per scene. The first line is the opening, then one line per detail, and the last line is the call to action ("Want the full details? Comment CAMRY or message us on WhatsApp."). Edit any line. **Write voiceover and caption again** rewrites both from the ticked details.
+5. **Caption** looks like this:
+```
+Smart, dependable and ready to drive 🚗
+5 facts about the 2026 Toyota Camry:
+⚡ 2.5L hybrid engine
+⚡ 225 hp
+...
+Looking for a 2026 Toyota Camry in Jamaica? Comment CAMRY or WhatsApp +92 ... for the full details.
+#ToyotaCamry #Toyota ...
+```
+6. Choose **Post caption and pictures** (one Facebook post), or **Make video**: watch it, **Download MP4** or **Publish as Reel**.
+
+### What the video looks like
+Every script line is one scene with a big headline (the last words in orange), a moving picture in a frame, the vehicle name on top, a progress bar, and a **banner** at the bottom (your photo, name, role, email and company logo; switch it off per video with "Banner with your photo and logo"). The voice reads each line, so text and voice always match; soft whooshes mark the cuts. The **last screen** shows your logo, your photo and name, three green tick points, the headline (for example WANT ONE?), an orange **COMMENT "MODEL"** button and a green **WhatsApp +number** button. Optional background music: put an MP3 in `data/music/` (use music you may use).
+
+### Set up
+- Everything from "Facebook reposts" above (workflow, Settings).
+- **Import the new `n8n/facebook-post-maker-workflow.json` again** (52 nodes), make it **Active**, then press **Send to n8n again** in Settings > Facebook reposts.
+- **Rebuild the dashboard image once**: `docker compose up -d --build`. The image includes FFmpeg, fonts, the headline font Anton and the free **Piper** voice *Ryan* (a male US English voice, about 120 MB, downloaded during the build; needs internet then). If a download fails the build still works: without Anton a plain bold font is used, and without the voice you can make videos with the voiceover switched off. The page shows what is missing.
+- A faster, more energetic voice: set `PIPER_SPEED=0.8` (smaller is faster) in `.env`. Another voice: set `PIPER_MODEL`.
+- Details and pictures come from Wikipedia, **SearXNG** (`SEARXNG_URL`, default `http://host.docker.internal:8888`) and Wikimedia Commons. If SearXNG is down, details still come from Wikipedia when it has an article for that model and year.
+- Projects, pictures and videos are in `data/carvideo/` (the newest 20 are kept). Your page token stays on this computer and is never sent to n8n.
+
+### Good to know
+- Always read the details before posting. If Wikipedia and the web have nothing for a very new model, add the lines yourself and press **Write voiceover and caption again**.
+- Pictures from other websites are downloaded only from public https addresses (never from your own network).
+- Webhook paths: `/webhook/fbpost-carresearch`, `/webhook/fbpost-carscript`.
+- Demo mode shows example details and pictures; it cannot make a video.

@@ -1,0 +1,31 @@
+/* Facebook reposts screen. Only what the shared theme does not already have. */
+.rp-err{color:var(--danger-text)}
+.rp-tabs .tab{background:none;border-top:0;border-left:0;border-right:0;font-family:inherit;cursor:pointer}
+.rp-list{display:flex;flex-direction:column;gap:14px}
+.rp-card{display:grid;grid-template-columns:200px minmax(0,1fr);border:1px solid var(--border);border-radius:10px;overflow:hidden;background:var(--surface)}
+.rp-card.pending{border-color:var(--warning-text)}
+.rp-card.failed{border-color:var(--danger-text)}
+.rp-photo{position:relative;min-height:150px;background:var(--surface-subtle)}
+.rp-photo video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000;display:block}
+.rp-photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.rp-nophoto{position:absolute;inset:0;display:grid;place-items:center;padding:10px;text-align:center;font-size:13px;color:var(--text-muted)}
+.rp-body{display:flex;flex-direction:column;gap:10px;padding:14px 16px;min-width:0}
+.rp-meta{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.rp-orig{font-size:13px;color:var(--text-muted)}
+.rp-orig summary{cursor:pointer;width:fit-content}
+.rp-orig p{margin:6px 0 0;white-space:pre-wrap;max-width:70ch}
+.rp-caption{min-height:200px;line-height:22px}
+.rp-text{margin:0;white-space:pre-wrap;line-height:22px}
+.rp-actions{display:flex;flex-wrap:wrap;gap:10px}
+
+@media (max-width:640px){.rp-card{grid-template-columns:1fr}.rp-photo{min-height:0;aspect-ratio:16/9}}
+
+.rp-pick{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.rp-preview{display:flex;gap:14px;align-items:flex-start;margin-top:10px}
+.rp-preview img,.rp-preview video{width:220px;max-width:45%;border-radius:8px;border:1px solid var(--border);background:#000;display:block}
+.rp-preview div{display:flex;flex-direction:column;gap:4px;min-width:0;align-items:flex-start}
+.rp-source{min-height:170px;line-height:22px}
+.rp-more{margin:2px 0 6px}
+.rp-more summary{cursor:pointer;width:fit-content;font-size:13px;color:var(--text-muted)}
+.rp-more .two-col{margin-top:10px}
+@media (max-width:640px){.rp-preview{flex-direction:column}.rp-preview img,.rp-preview video{width:100%;max-width:100%}}

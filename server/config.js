@@ -29,6 +29,11 @@ module.exports = {
   stockListPath: env.N8N_STOCK_LIST_PATH || '/webhook/stock-list',
   stockSavePath: env.N8N_STOCK_SAVE_PATH || '/webhook/stock-save',
   waReadPath: env.N8N_WA_READ_PATH || '/webhook/wa-read',
+  // Facebook reposts (workflow "Facebook post maker"): only the webhook path. Pages, tokens and the key are entered in Settings.
+  postPath: (env.N8N_POST_PATH || '/webhook/fbpost').replace(/\/+$/, ''),
+  // Facebook Graph API (only changed in tests)
+  fbGraph: trim(env.FB_GRAPH_BASE || 'https://graph.facebook.com'),
+  fbVideo: trim(env.FB_VIDEO_BASE || 'https://graph-video.facebook.com'),
   // Where n8n finds this app (used for live progress callbacks)
   callbackBase: trim(env.APP_CALLBACK_BASE || 'http://host.docker.internal:3000'),
   sheetUrl: env.SHEET_URL || '',

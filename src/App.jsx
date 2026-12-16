@@ -15,13 +15,14 @@ import SocialSearchPage from './pages/SocialSearchPage.jsx';
 import SocialLeadsPage from './pages/SocialLeadsPage.jsx';
 import MarketPage from './pages/MarketPage.jsx';
 import CnfPage from './pages/CnfPage.jsx';
+import RepostsPage from './pages/RepostsPage.jsx';
+import CarVideoPage from './pages/CarVideoPage.jsx';
 import { useRoute } from './lib/router.js';
 import { api } from './lib/api.js';
 import { IconMenu, IconMoon, IconSun } from './components/Icons.jsx';
 
 const SOON = {
   '/dashboard': 'Dashboard',
-  '/facebook-reposts': 'Facebook reposts',
   '/add-workflow': 'Add workflow',
 };
 
@@ -71,6 +72,8 @@ export default function App() {
   else if (a === 'find-customers') page = <FindPage serperKeySet={!status || status.serperKeySet !== false} />;
   else if (a === 'whatsapp') page = <WhatsAppPage route={route} />;
   else if (a === 'japan-cnf') page = <CnfPage />;
+  else if (a === 'facebook-reposts') page = <RepostsPage />;
+  else if (a === 'car-video') page = <CarVideoPage />;
   else if (a === 'stock' && b === 'list') page = <StockListPage />;
   else if (a === 'stock') page = <StockPage />;
   else if (a === 'settings') page = <SettingsPage />;
@@ -95,7 +98,7 @@ export default function App() {
           </button>
           <div className="topbar-breadcrumbs" aria-label="Breadcrumb">
             <span>Workflows</span><span className="breadcrumb-separator">›</span>
-            <span>{a === 'website-data' ? 'Website data' : a === 'find-customers' ? 'Find customers' : a === 'settings' ? 'Settings' : a === 'whatsapp' ? 'WhatsApp sales AI' : a === 'stock' ? 'Stock' : a === 'japan-cnf' ? 'Japan price (CNF)' : a === 'market-research' ? 'Market research' : 'Dashboard'}</span>
+            <span>{a === 'website-data' ? 'Website data' : a === 'find-customers' ? 'Find customers' : a === 'settings' ? 'Settings' : a === 'whatsapp' ? 'WhatsApp sales AI' : a === 'stock' ? 'Stock' : a === 'japan-cnf' ? 'Japan price (CNF)' : a === 'market-research' ? 'Market research' : a === 'facebook-reposts' ? 'Facebook reposts' : a === 'car-video' ? 'Car video' : 'Dashboard'}</span>
             {a === 'stock' && (<><span className="breadcrumb-separator">›</span><span>{b === 'list' ? 'Stock list' : 'Upload stock'}</span></>)}
             {a === 'website-data' && b === 'results' && (
               <><span className="breadcrumb-separator">›</span><span>Results</span></>

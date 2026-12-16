@@ -48,5 +48,41 @@ export const api = {
   waChat: (id) => call('/api/wa/chats/' + encodeURIComponent(id)),
   waSend: (body) => call('/api/wa/send', { method: 'POST', body: JSON.stringify(body) }),
   waAi: (id, enabled) => call('/api/wa/chats/' + encodeURIComponent(id) + '/ai', { method: 'POST', body: JSON.stringify({ enabled }) }),
+  fbPosts: () => call('/api/fbposts'),
+  fbCheck: () => call('/api/fbposts/check', { method: 'POST', body: '{}' }),
+  fbWrite: (body) => call('/api/fbposts/write', { method: 'POST', body: JSON.stringify(body) }),
+  fbSave: (id, text) => call(`/api/fbposts/${id}/save`, { method: 'POST', body: JSON.stringify({ text }) }),
+  fbPublish: (id, text) => call(`/api/fbposts/${id}/publish`, { method: 'POST', body: JSON.stringify({ text }) }),
+  fbDiscard: (id) => call(`/api/fbposts/${id}/discard`, { method: 'POST', body: '{}' }),
+  cvList: () => call('/api/carvideo'),
+  cvTools: () => call('/api/carvideo/tools'),
+  cvResearch: (body) => call('/api/carvideo/research', { method: 'POST', body: JSON.stringify(body) }),
+  cvGet: (id) => call(`/api/carvideo/${id}`),
+  cvSave: (id, body) => call(`/api/carvideo/${id}/save`, { method: 'POST', body: JSON.stringify(body) }),
+  cvRewrite: (id, body) => call(`/api/carvideo/${id}/rewrite`, { method: 'POST', body: JSON.stringify(body || {}) }),
+  cvBuild: (id) => call(`/api/carvideo/${id}/build`, { method: 'POST', body: '{}' }),
+  cvPublish: (id, body) => call(`/api/carvideo/${id}/publish`, { method: 'POST', body: JSON.stringify(body) }),
+  cvDiscard: (id) => call(`/api/carvideo/${id}/discard`, { method: 'POST', body: '{}' }),
+  cvBrand: () => call('/api/carvideo/brand'),
+  cvBrandSave: (body) => call('/api/carvideo/brand', { method: 'POST', body: JSON.stringify(body) }),
+  cvBrandRemove: (kind) => call(`/api/carvideo/brand/${kind}/remove`, { method: 'POST', body: '{}' }),
+  cvBrandUpload: async (kind, file) => {
+    const r = await fetch(`/api/carvideo/brand/${kind}?name=` + encodeURIComponent(file.name), { method: 'POST', body: file, headers: { 'Content-Type': file.type || 'application/octet-stream' } });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || 'The upload failed.');
+    return d;
+  },
+  cvUpload: async (id, file) => {
+    const r = await fetch(`/api/carvideo/${id}/pictures?name=` + encodeURIComponent(file.name), { method: 'POST', body: file, headers: { 'Content-Type': file.type || 'application/octet-stream' } });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || 'The upload failed.');
+    return d;
+  },
+  fbUpload: async (file) => {
+    const r = await fetch('/api/fbposts/media?name=' + encodeURIComponent(file.name), { method: 'POST', body: file, headers: { 'Content-Type': file.type || 'application/octet-stream' } });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || 'The upload failed.');
+    return d;
+  },
   waRead: (id) => call('/api/wa/chats/' + encodeURIComponent(id) + '/read', { method: 'POST', body: '{}' }),
 };

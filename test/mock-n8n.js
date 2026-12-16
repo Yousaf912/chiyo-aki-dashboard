@@ -32,6 +32,13 @@ http.createServer(async (req, res) => {
   if (req.url.startsWith('/webhook/customers-list')) { res.setHeader('content-type', 'application/json'); return res.end(JSON.stringify({ customers })); }
   const j2 = (o) => { res.setHeader('content-type', 'application/json'); return res.end(JSON.stringify(o)); };
   const u = new URL(req.url, 'http://x');
+  const fb = u.pathname.match(/^\/webhook\/fbpost-(\w+)$/);
+  if (fb) {
+    const b = JSON.parse(body || '{}');
+    if (fb[1] === 'config') return j2({ ok: true });
+    if (fb[1] === 'check') return j2({ ok: true, items: [{ label: 'Ollama (writes the posts)', ok: true, detail: 'Mock' }, { label: 'Keyword search (what people search for)', ok: true, detail: 'Mock' }] });
+    return j2({ ok: true, text: '\u{1F699} 2026 Kia Sorento Hybrid\n\n\u2714 1.6L turbo hybrid\n\n#KiaSorento', vehicle: '2026 Kia Sorento Hybrid', specs: ['1.6L turbo hybrid'], hashtags: ['#KiaSorento'], keywords: [], region: b.region || '', usedFallback: false, searchWorked: true });
+  }
   if (u.pathname === '/webhook/wa-chats') return j2(wa.list());
   if (u.pathname === '/webhook/wa-messages') return j2(wa.get(u.searchParams.get('customerId') || ''));
   if (u.pathname === '/webhook/wa-send') return j2(wa.send(JSON.parse(body || '{}')));

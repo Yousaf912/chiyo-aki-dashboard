@@ -1,0 +1,1327 @@
+{
+  "name": "Facebook reposts",
+  "nodes": [
+    {
+      "id": "5f1c0a00-0000-4000-8000-000000000001",
+      "name": "Setup Notes",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -420,
+        -420
+      ],
+      "parameters": {
+        "content": "## Facebook reposts\n**Flow:** every 5 min -> read source page -> skip handled posts -> Ollama rewrites caption + hashtags -> preview / wait for approval / publish (your choice in the dashboard) -> remember the post.\n\n### Setup (nothing to type in n8n)\n1. **Activate** this workflow (the dashboard talks to its production webhooks, and history is only saved while it is active).\n2. Open the Chiyo Aki dashboard > **Settings > Facebook reposts**. Enter both page IDs + tokens and the Ollama address, then **Save**. The dashboard sends them here and makes its own secret key.\n3. Press **Check Facebook connection** in the same section. Every line should say OK.\n4. Open **Facebook reposts** in the dashboard. Start in **Preview only**, check the captions, then switch to **Approve first** or **Auto-publish**.\n\nTokens need: pages_manage_posts, pages_read_engagement, pages_show_list.\nIf you import this workflow again, press Save again in the dashboard so it can send the details to the new copy.",
+        "height": 330,
+        "width": 560
+      }
+    },
+    {
+      "id": "5f1c0a00-0000-4000-8000-000000000002",
+      "name": "Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -420,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 5
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "5f1c0a00-0000-4000-8000-000000000003",
+      "name": "Test Workflow",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -420,
+        140
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "5f1c0a00-0000-4000-8000-000000000004",
+      "name": "Tag Manual",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -200,
+        140
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "language": "javaScript",
+        "jsCode": "return { json: { ...$json, route: 'manual' } };\n"
+      }
+    },
+    {
+      "id": "5f1c0a00-0000-4000-8000-000000000005",
+      "name": "Webhook Run",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -420,
+        280
+      ],
+      "webhookId": "5f1c0a00-0000-4000-8000-000000000505",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "fbrepost-run",
+        "responseMode": "onReceived",
+        "options": {}
+      }
+    },
+    {
+      "id": "5f1c0a00-0000-4000-8000-000000000006",
+      "name": "Tag Run",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -200,
+        280
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "language": "javaScript",
+        "jsCode": "return { json: { ...$json, route: 'run' } };\n"
+      }
+    },
+    {
+      "id": "5f1c0a00-0000-4000-8000-000000000007",
+      "name": "Webhook Status",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -420,
+        420
+      ],
+      "webhookId": "5f1c0a00-0000-4000-8000-000000000507",
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "fbrepost-status",
+        "responseMode": "lastNode",
+        "options": {},
+        "responseData": "firstEntryJson"
+      }
+    },
+    {
+      "id": "5f1c0a00-0000-4000-8000-000000000008",
+      "name": "Tag Status",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -200,
+        420
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "language": "javaScript",
+        "jsCode": "return { json: { ...$json, route: 'status' } };\n"
+      }
+    },
+    {
+      "id": "5f1c0a00-0000-4000-8000-000000000009",
+      "name": "Webhook Settings",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -420,
+        560
+      ],
+      "webhookId": "5f1c0a00-0000-4000-8000-000000000509",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "fbrepost-settings",
+        "responseMode": "lastNode",
+        "options": {},
+        "responseData": "firstEntryJson"
+      }
+    },
+    {
+      "id": "5f1c0a00-0000-4000-8000-000000000010",
+      "name": "Tag Settings",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -200,
+        560
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "language": "javaScript",
+        "jsCode": "return { json: { ...$json, route: 'settings' } };\n"
+      }
+    },
+    {
+      "id": "5f1c0a00-0000-4000-8000-000000000011",
+      "name": "Webhook Approve",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -420,
+        700
+      ],
+      "webhookId": "5f1c0a00-0000-4000-8000-000000000511",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "fbrepost-approve",
+        "responseMode": "lastNode",
+        "options": {},
+        "responseData": "firstEntryJson"
+      }
+    },
+    {
+      "id": "5f1c0a00-0000-4000-8000-000000000012",
+      "name": "Tag Approve",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -200,
+        700
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "language": "javaScript",
+        "jsCode": "return { json: { ...$json, route: 'approve' } };\n"
+      }
+    },
+    {
+      "id": "5f1c0a00-0000-4000-8000-000000000031",
+      "name": "Webhook Config",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -420,
+        840
+      ],
+      "webhookId": "5f1c0a00-0000-4000-8000-000000000531",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "fbrepost-config",
+        "responseMode": "lastNode",
+        "options": {},
+        "responseData": "firstEntryJson"
+      }
+    },
+    {
+      "id": "5f1c0a00-0000-4000-8000-000000000032",
+      "name": "Tag Config",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -200,
+        840
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "language": "javaScript",
+        "jsCode": "return { json: { ...$json, route: 'config' } };\n"
+      }
+    },
+    {
+      "id": "5f1c0a00-0000-4000-8000-000000000033",
+      "name": "Webhook Check",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -420,
+        980
+      ],
+      "webhookId": "5f1c0a00-0000-4000-8000-000000000533",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "fbrepost-check",
+        "responseMode": "lastNode",
+        "options": {},
+        "responseData": "firstEntryJson"
+      }
+    },
+    {
+      "id": "5f1c0a00-0000-4000-8000-000000000034",
+      "name": "Tag Check",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -200,
+        980
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "language": "javaScript",
+        "jsCode": "return { json: { ...$json, route: 'check' } };\n"
+      }
+    },
+    {
+      "id": "5f1c0a00-0000-4000-8000-000000000013",
+      "name": "Config",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        40,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// Nothing to edit here. The Facebook page IDs, tokens and the Ollama address are entered in the dashboard\n// (Settings > Facebook reposts). The dashboard sends them to this workflow, which keeps them in its own storage.\nconst DEFAULTS = {\n  graphVersion: 'v25.0',\n  ollamaUrl: 'http://host.docker.internal:11434',\n  fetchLimit: 10,           // how many latest posts to read each run\n  // Starting values for the settings below. After you change them in the dashboard, the dashboard's values win.\n  enabled: true,            // false = the 5-minute schedule does nothing\n  mode: 'dryrun',           // 'dryrun' = preview only | 'approval' = you approve each post | 'auto' = publish by itself\n  ollamaModel: 'llama3.2',\n  maxAgeHours: 2,\n  maxPostsPerRun: 3,\n  requirePhoto: true,\n  keywordFilter: [],\n  contactLine: '\ud83d\udce9 Contact us for pricing and export details.',\n  defaultHashtags: ['#CarExport', '#JapaneseUsedCars']\n};\nconst EDITABLE = ['enabled', 'mode', 'ollamaModel', 'maxAgeHours', 'maxPostsPerRun', 'requirePhoto', 'keywordFilter', 'contactLine', 'defaultHashtags'];\nconst WEBHOOK_ROUTES = ['run', 'status', 'settings', 'approve', 'config', 'check'];\nconst RUN_ROUTES = ['schedule', 'manual', 'run'];\n\nconst input = ($input.first() && $input.first().json) || {};\nconst route = input.route || 'schedule';\nconst store = $getWorkflowStaticData('global');\nconst saved = store.settings && typeof store.settings === 'object' ? store.settings : {};\nconst creds = store.creds && typeof store.creds === 'object' ? store.creds : {};\n\nconst cfg = {\n  ...DEFAULTS,\n  sourcePageId: creds.sourcePageId || '', sourcePageToken: creds.sourcePageToken || '',\n  targetPageId: creds.targetPageId || '', targetPageToken: creds.targetPageToken || ''\n};\nif (creds.ollamaUrl) cfg.ollamaUrl = creds.ollamaUrl;\nfor (const k of EDITABLE) if (saved[k] !== undefined) cfg[k] = saved[k];\n\n// ---- who may call this workflow ----\n// The dashboard makes a secret key and sends it with its first \"config\" call; from then on every call needs it.\nconst key = String((input.query && input.query.key) || '');\nif (WEBHOOK_ROUTES.includes(route)) {\n  if (!store.authKey) {\n    if (route === 'config') { if (key.length < 16) throw new Error('Unauthorized: the dashboard key is too short'); }\n    else if (route !== 'status') throw new Error('Not set up yet: open Settings > Facebook reposts in the dashboard and press Save');\n  } else if (key !== store.authKey) throw new Error('Unauthorized: wrong key. If the dashboard lost its saved key, import this workflow again in n8n and press Save in Settings > Facebook reposts');\n}\n\nif (RUN_ROUTES.includes(route)) {\n  // Switched off in the dashboard: the schedule stops here (manual / dashboard runs still work)\n  if (route === 'schedule' && cfg.enabled === false) return [];\n  if (!(cfg.sourcePageId && cfg.sourcePageToken && cfg.targetPageId && cfg.targetPageToken)) {\n    store.lastRun = { at: new Date().toISOString(), route, fetched: 0, fresh: 0, error: 'The Facebook pages are not set up yet. Open Settings > Facebook reposts in the dashboard.' };\n    return [];\n  }\n}\n\n// The dashboard sends JSON; also accept text/plain wrapped bodies\nconst parseBody = (b) => {\n  if (b && typeof b === 'object') {\n    if (typeof b.data === 'string' && Object.keys(b).length === 1) b = b.data;\n    else return b;\n  }\n  if (typeof b === 'string') { try { const o = JSON.parse(b); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } }\n  return {};\n};\n\nreturn [{ json: { ...cfg, route, request: parseBody(input.body), requestKey: route === 'config' ? key : '' } }];\n"
+      }
+    },
+    {
+      "id": "5f1c0a00-0000-4000-8000-000000000014",
+      "name": "Is Status?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        280,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "5f1c0a00-0000-4000-8000-000000000114",
+              "leftValue": "={{ $json.route }}",
+              "rightValue": "status",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "5f1c0a00-0000-4000-8000-000000000015",
+      "name": "Status Out",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        160
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "language": "javaScript",
+        "jsCode": "// Everything the dashboard needs to draw itself. Tokens are never included.\nconst cfg = $('Config').first().json;\nconst store = $getWorkflowStaticData('global');\nconst history = Array.isArray(store.history) ? store.history : [];\nconst processed = Array.isArray(store.processed) ? store.processed : [];\n\nconst has = (v) => !!(v && String(v).trim());\nconst count = (s) => history.filter((h) => h.status === s).length;\nconst sorted = [...history].sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt))).slice(0, 60);\n\nconst settings = {};\nfor (const k of ['enabled', 'mode', 'ollamaModel', 'maxAgeHours', 'maxPostsPerRun', 'requirePhoto', 'keywordFilter', 'contactLine', 'defaultHashtags']) settings[k] = cfg[k];\n\nreturn {\n  json: {\n    ok: true,\n    serverTime: new Date().toISOString(),\n    configured: has(cfg.sourcePageId) && has(cfg.sourcePageToken) && has(cfg.targetPageId) && has(cfg.targetPageToken),\n    needsSetup: !store.authKey,\n    settings,\n    stats: { published: count('published'), pending: count('pending'), preview: count('preview'), failed: count('failed'), rejected: count('rejected'), handled: processed.length },\n    lastRun: store.lastRun || null,\n    history: sorted\n  }\n};\n"
+      }
+    },
+    {
+      "id": "5f1c0a00-0000-4000-8000-000000000016",
+      "name": "Is Settings?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        520,
+        320
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "5f1c0a00-0000-4000-8000-000000000116",
+              "leftValue": "={{ $json.route }}",
+              "rightValue": "settings",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "5f1c0a00-0000-4000-8000-000000000017",
+      "name": "Settings Out",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        760,
+        220
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "language": "javaScript",
+        "jsCode": "// Saves settings sent by the dashboard. Every value is checked; unknown or invalid values are ignored.\nconst cfg = $('Config').first().json;\nconst r = cfg.request || {};\nconst store = $getWorkflowStaticData('global');\nif (!store.settings || typeof store.settings !== 'object') store.settings = {};\n\nconst clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, Math.round(n)));\nconst list = (v) => (Array.isArray(v) ? v : String(v == null ? '' : v).split(/[,\\n]/)).map((x) => String(x).trim()).filter(Boolean);\nconst out = {};\n\nif ('enabled' in r) out.enabled = r.enabled === true;\nif (['dryrun', 'approval', 'auto'].includes(r.mode)) out.mode = r.mode;\nif ('maxAgeHours' in r && Number.isFinite(Number(r.maxAgeHours))) out.maxAgeHours = clamp(Number(r.maxAgeHours), 1, 168);\nif ('maxPostsPerRun' in r && Number.isFinite(Number(r.maxPostsPerRun))) out.maxPostsPerRun = clamp(Number(r.maxPostsPerRun), 1, 10);\nif ('requirePhoto' in r) out.requirePhoto = r.requirePhoto === true;\nif ('keywordFilter' in r) out.keywordFilter = list(r.keywordFilter).map((k) => k.slice(0, 40)).slice(0, 30);\nif ('contactLine' in r) out.contactLine = String(r.contactLine == null ? '' : r.contactLine).trim().slice(0, 200);\nif ('defaultHashtags' in r) {\n  out.defaultHashtags = list(r.defaultHashtags).map((t) => '#' + t.replace(/[^\\p{L}\\p{N}_]/gu, '')).filter((t) => t.length > 1).slice(0, 6);\n}\nif (typeof r.ollamaModel === 'string' && /^[\\w.:\\/-]{1,60}$/.test(r.ollamaModel.trim())) out.ollamaModel = r.ollamaModel.trim();\n\nstore.settings = { ...store.settings, ...out };\nreturn { json: { ok: true, saved: Object.keys(out), settings: store.settings } };\n"
+      }
+    },
+    {
+      "id": "5f1c0a00-0000-4000-8000-000000000018",
+      "name": "Is Approve?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        760,
+        400
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "5f1c0a00-0000-4000-8000-000000000118",
+              "leftValue": "={{ $json.route }}",
+              "rightValue": "approve",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "5f1c0a00-0000-4000-8000-000000000035",
+      "name": "Is Config?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1000,
+        640
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "5f1c0a00-0000-4000-8000-000000000135",
+              "leftValue": "={{ $json.route }}",
+              "rightValue": "config",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "5f1c0a00-0000-4000-8000-000000000036",
+      "name": "Config Out",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1240,
+        700
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "language": "javaScript",
+        "jsCode": "// Saves the Facebook page IDs, tokens and Ollama address sent by the dashboard (Settings > Facebook reposts).\n// They are kept in this workflow's own storage and are never sent back out.\nconst cfg = $('Config').first().json;\nconst r = cfg.request || {};\nconst store = $getWorkflowStaticData('global');\nconst fail = (error) => ({ json: { ok: false, error } });\n\nif (!store.authKey) store.authKey = cfg.requestKey; // first setup: the dashboard's key becomes the key\nconst next = r.clear === true ? {} : { ...(store.creds && typeof store.creds === 'object' ? store.creds : {}) };\nconst saved = [];\n\nfor (const k of ['sourcePageId', 'targetPageId']) {\n  if (typeof r[k] !== 'string') continue;\n  const v = r[k].trim();\n  if (v && !/^[\\w.\\-]{3,100}$/.test(v)) return fail('The page ID looks wrong. Use the number from the page\\'s About section (letters, digits, dot, dash).');\n  next[k] = v; saved.push(k);\n}\nfor (const k of ['sourcePageToken', 'targetPageToken']) {\n  if (typeof r[k] !== 'string') continue;\n  const v = r[k].trim();\n  if (v && !/^\\S{8,1500}$/.test(v)) return fail('The page access token looks wrong. Paste it without spaces or line breaks.');\n  next[k] = v; saved.push(k);\n}\nif (typeof r.ollamaUrl === 'string') {\n  const v = r.ollamaUrl.trim().replace(/\\/+$/, '');\n  if (v && !/^https?:\\/\\/[^\\s]+$/i.test(v)) return fail('The Ollama address must start with http:// or https://');\n  next.ollamaUrl = v; saved.push('ollamaUrl');\n}\n\nstore.creds = next;\nconst has = (v) => !!(v && String(v).trim());\nreturn { json: { ok: true, saved, configured: has(next.sourcePageId) && has(next.sourcePageToken) && has(next.targetPageId) && has(next.targetPageToken) } };\n"
+      }
+    },
+    {
+      "id": "5f1c0a00-0000-4000-8000-000000000037",
+      "name": "Is Check?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1240,
+        860
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "5f1c0a00-0000-4000-8000-000000000137",
+              "leftValue": "={{ $json.route }}",
+              "rightValue": "check",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "5f1c0a00-0000-4000-8000-000000000038",
+      "name": "Check Source Page",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1480,
+        800
+      ],
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "method": "GET",
+        "url": "=https://graph.facebook.com/{{ $('Config').first().json.graphVersion }}/{{ $('Config').first().json.sourcePageId }}/posts",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "fields",
+              "value": "id"
+            },
+            {
+              "name": "limit",
+              "value": "1"
+            },
+            {
+              "name": "access_token",
+              "value": "={{ $('Config').first().json.sourcePageToken }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 20000
+        }
+      }
+    },
+    {
+      "id": "5f1c0a00-0000-4000-8000-000000000039",
+      "name": "Check Target Page",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1720,
+        800
+      ],
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "method": "GET",
+        "url": "=https://graph.facebook.com/{{ $('Config').first().json.graphVersion }}/{{ $('Config').first().json.targetPageId }}",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "fields",
+              "value": "id,name"
+            },
+            {
+              "name": "access_token",
+              "value": "={{ $('Config').first().json.targetPageToken }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 20000
+        }
+      }
+    },
+    {
+      "id": "5f1c0a00-0000-4000-8000-000000000040",
+      "name": "Check Ollama",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1960,
+        800
+      ],
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Config').first().json.ollamaUrl }}/api/tags",
+        "options": {
+          "timeout": 15000
+        }
+      }
+    },
+    {
+      "id": "5f1c0a00-0000-4000-8000-000000000041",
+      "name": "Check Out",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2200,
+        800
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "language": "javaScript",
+        "jsCode": "// Result of \"Check connection\" in the dashboard: can n8n read the company page, use your page, and reach Ollama?\nconst cfg = $('Config').first().json;\nconst src = $('Check Source Page').first().json || {};\nconst tgt = $('Check Target Page').first().json || {};\nconst oll = $('Check Ollama').first().json || {};\nconst items = [];\nconst say = (e) => String(typeof e === 'string' ? e : (e && (e.message || JSON.stringify(e))) || 'Unknown error').replace(/[.\\s]+$/, '');\nconst add = (label, ok, detail) => items.push({ label, ok, detail });\n\nif (!cfg.sourcePageId || !cfg.sourcePageToken) add('Company page (posts are read from here)', false, 'The page ID or token is not saved yet.');\nelse if (src.error) add('Company page (posts are read from here)', false, 'Facebook said: ' + say(src.error) + '. Check the page ID, and that the token has pages_read_engagement and is not expired.');\nelse add('Company page (posts are read from here)', true, 'Can read its posts (' + (Array.isArray(src.data) ? src.data.length : 0) + ' found in the test).');\n\nif (!cfg.targetPageId || !cfg.targetPageToken) add('Your page (posts are published here)', false, 'The page ID or token is not saved yet.');\nelse if (tgt.error) add('Your page (posts are published here)', false, 'Facebook said: ' + say(tgt.error) + '. Check the page ID and the token.');\nelse add('Your page (posts are published here)', true, 'The token works for \"' + (tgt.name || tgt.id) + '\". Publishing permission is only proven by the first real post.');\n\nif (oll.error) add('Ollama (writes the captions)', false, 'n8n cannot reach Ollama at ' + cfg.ollamaUrl + '. Start Ollama, and if n8n runs in Docker use http://host.docker.internal:11434.');\nelse {\n  const names = (Array.isArray(oll.models) ? oll.models : []).map((m) => String(m.name || m.model || ''));\n  const want = String(cfg.ollamaModel || '');\n  const found = names.some((n) => n === want || n === want + ':latest');\n  if (found) add('Ollama (writes the captions)', true, 'Reachable, and the model \"' + want + '\" is installed.');\n  else add('Ollama (writes the captions)', false, 'Reachable, but the model \"' + want + '\" is not installed. Run: ollama pull ' + want);\n}\nreturn { json: { ok: items.every((i) => i.ok), items } };\n"
+      }
+    },
+    {
+      "id": "5f1c0a00-0000-4000-8000-000000000019",
+      "name": "Load Approved",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1000,
+        330
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "language": "javaScript",
+        "jsCode": "// Dashboard clicked Approve or Reject on a waiting post.\nconst cfg = $('Config').first().json;\nconst r = cfg.request || {};\nconst store = $getWorkflowStaticData('global');\nif (!Array.isArray(store.history)) store.history = [];\nif (!Array.isArray(store.processed)) store.processed = [];\n\nconst fail = (error) => ({ json: { ok: false, publish: false, error } });\nconst entry = store.history.find((h) => h.sourceId === r.sourceId);\nif (!entry) return fail('That post is no longer in the dashboard history.');\nif (!['pending', 'failed', 'preview'].includes(entry.status)) return fail('Already ' + entry.status + ', nothing to do.');\n\nif (r.action === 'reject') {\n  entry.status = 'rejected';\n  entry.updatedAt = new Date().toISOString();\n  if (!store.processed.includes(entry.sourceId)) store.processed.push(entry.sourceId);\n  return { json: { ok: true, publish: false, sourceId: entry.sourceId, status: 'rejected' } };\n}\nif (r.action !== 'approve') return fail('Unknown action.');\n\n// You can edit the caption in the dashboard before approving\nconst edited = typeof r.finalText === 'string' ? r.finalText.trim().slice(0, 4000) : '';\nreturn {\n  json: {\n    ok: true, publish: true, sourceId: entry.sourceId, finalText: edited || entry.finalText,\n    imageUrl: entry.imageUrl || '', permalink: entry.permalink || '', createdTime: entry.createdTime || '',\n    originalMessage: entry.originalMessage || '', usedFallback: !!entry.usedFallback, mode: 'approval'\n  }\n};\n"
+      }
+    },
+    {
+      "id": "5f1c0a00-0000-4000-8000-000000000020",
+      "name": "Should Publish?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1240,
+        330
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "5f1c0a00-0000-4000-8000-000000000120",
+              "leftValue": "={{ $json.publish === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "5f1c0a00-0000-4000-8000-000000000021",
+      "name": "Fetch Source Posts",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1000,
+        520
+      ],
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "method": "GET",
+        "url": "=https://graph.facebook.com/{{ $('Config').first().json.graphVersion }}/{{ $('Config').first().json.sourcePageId }}/posts",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "fields",
+              "value": "id,message,created_time,full_picture,permalink_url"
+            },
+            {
+              "name": "limit",
+              "value": "={{ $('Config').first().json.fetchLimit }}"
+            },
+            {
+              "name": "access_token",
+              "value": "={{ $('Config').first().json.sourcePageToken }}"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "5f1c0a00-0000-4000-8000-000000000022",
+      "name": "Filter New Posts",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1240,
+        520
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// Picks posts we have not handled yet and builds the AI prompt for each.\nconst cfg = $('Config').first().json;\nconst store = $getWorkflowStaticData('global');\nif (!Array.isArray(store.processed)) store.processed = [];\nif (!Array.isArray(store.history)) store.history = [];\nconst processed = new Set(store.processed);\n// In preview mode, scheduled runs do not regenerate a preview that already exists (saves Ollama calls).\n// Manual runs do, and switching to Approve/Auto picks previewed posts up again.\nconst previewed = new Set(store.history.filter((h) => h.status === 'preview').map((h) => h.sourceId));\nconst skipPreviewed = cfg.route === 'schedule' && cfg.mode === 'dryrun';\n\nconst response = $input.first().json || {};\nconst nowIso = new Date().toISOString();\n\nif (response.error) {\n  const e = response.error;\n  const msg = typeof e === 'string' ? e : (e.message || JSON.stringify(e));\n  store.lastRun = { at: nowIso, route: cfg.route, fetched: 0, fresh: 0, error: 'Could not read the source page: ' + msg };\n  return [];\n}\n\nconst posts = Array.isArray(response.data) ? response.data : [];\n\n// Facebook returns times like 2026-12-08T10:00:00+0000 (no colon in the offset)\nconst toMs = (s) => Date.parse(String(s).replace(/([+-]\\d{2})(\\d{2})$/, '$1:$2'));\nconst cutoff = Date.now() - Number(cfg.maxAgeHours) * 3600 * 1000;\nconst keywords = (cfg.keywordFilter || []).map((k) => String(k).toLowerCase());\n\nconst fresh = posts\n  .filter((p) => p && p.id && !processed.has(p.id))\n  .filter((p) => !(skipPreviewed && previewed.has(p.id)))\n  .filter((p) => typeof p.message === 'string' && p.message.trim().length > 0)\n  .filter((p) => !cfg.requirePhoto || p.full_picture)\n  .filter((p) => { const t = toMs(p.created_time); return Number.isFinite(t) && t >= cutoff; })\n  .filter((p) => !keywords.length || keywords.some((k) => p.message.toLowerCase().includes(k)))\n  .sort((a, b) => toMs(a.created_time) - toMs(b.created_time)) // oldest first\n  .slice(0, Number(cfg.maxPostsPerRun));\n\nstore.lastRun = { at: nowIso, route: cfg.route, fetched: posts.length, fresh: fresh.length, error: '' };\n\nreturn fresh.map((p) => {\n  const message = p.message.trim().slice(0, 1500);\n  const prompt = [\n    'You write Facebook sales posts for a used-vehicle export company.',\n    'Rewrite the vehicle post below into a fresh, short, professional Facebook caption.',\n    '',\n    'Rules:',\n    '- Use ONLY facts stated in the original post (model, year, condition, price, mileage, location, contact details). Never invent specs, prices or contact details.',\n    '- Keep any phone number, WhatsApp number, email or website exactly as written.',\n    '- 2 to 4 short lines, friendly and professional. Start with one relevant emoji. At most 4 emojis in total.',\n    '- Do NOT put hashtags inside the caption text.',\n    '- Also give 5 to 7 relevant hashtags for this vehicle (make, model, body type, export / used cars). CamelCase, no spaces.',\n    '',\n    'Reply ONLY with JSON in exactly this shape: {\"caption\": \"...\", \"hashtags\": [\"#Example\"]}',\n    '',\n    'Original post:',\n    '\"\"\"',\n    message,\n    '\"\"\"'\n  ].join('\\n');\n\n  return {\n    json: { sourceId: p.id, message, imageUrl: p.full_picture || '', permalink: p.permalink_url || '', createdTime: p.created_time, prompt },\n    pairedItem: { item: 0 }\n  };\n});\n"
+      }
+    },
+    {
+      "id": "5f1c0a00-0000-4000-8000-000000000023",
+      "name": "Ollama Rewrite",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1480,
+        520
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000,
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.ollamaUrl }}/api/generate",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: $('Config').first().json.ollamaModel, prompt: $json.prompt, stream: false, format: 'json', options: { temperature: 0.7 } }) }}",
+        "options": {
+          "timeout": 180000
+        }
+      }
+    },
+    {
+      "id": "5f1c0a00-0000-4000-8000-000000000024",
+      "name": "Build Caption",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1720,
+        520
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "language": "javaScript",
+        "jsCode": "// Turns Ollama's answer into the final post text (caption + clean hashtags).\nconst post = $('Filter New Posts').item.json;\nconst cfg = $('Config').first().json;\nconst raw = String($json.response || '').trim(); // empty when Ollama was unreachable\n\nlet caption = '';\nlet tags = [];\nlet usedFallback = false;\n\ntry {\n  const o = JSON.parse(raw);\n  caption = String(o.caption || '').trim();\n  tags = Array.isArray(o.hashtags) ? o.hashtags : String(o.hashtags || '').split(/[\\s,]+/);\n} catch (e) {\n  // Model ignored the JSON format: use its plain text instead\n  caption = raw.replace(/```(?:json)?/gi, '').trim();\n}\n\n// Hashtags the model put inside the caption text -> move them to the hashtag list\nconst embedded = caption.match(/#[\\p{L}\\p{N}_]+/gu) || [];\ncaption = caption\n  .replace(/#[\\p{L}\\p{N}_]+/gu, '')\n  .replace(/[ \\t]+\\n/g, '\\n')\n  .replace(/[ \\t]{2,}/g, ' ')\n  .replace(/\\n{3,}/g, '\\n\\n')\n  .trim();\n\n// Last resort: no usable AI answer -> reuse the original text\nif (!caption) {\n  caption = post.message;\n  usedFallback = true;\n}\n\n// Add the contact line only when the caption has no contact info\nif (cfg.contactLine && !/contact|whatsapp|\\bcall\\b|e-?mail|https?:\\/\\/|@|\\+?\\d[\\d\\s-]{6,}/i.test(caption)) {\n  caption += '\\n\\n' + cfg.contactLine;\n}\n\n// Clean, de-duplicate and cap hashtags (AI ones first, defaults after)\nconst seen = new Set();\nconst hashtags = [...tags, ...embedded, ...(cfg.defaultHashtags || [])]\n  .map((t) => '#' + String(t).replace(/[^\\p{L}\\p{N}_]/gu, ''))\n  .filter((t) => t.length > 1 && t.length <= 40)\n  .filter((t) => { const k = t.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; })\n  .slice(0, 8);\n\n// Safety: if the AI failed, never auto-publish the untouched original. Send it to the approval queue instead.\nconst mode = usedFallback && cfg.mode === 'auto' ? 'approval' : cfg.mode;\n\nreturn {\n  json: {\n    sourceId: post.sourceId,\n    imageUrl: post.imageUrl,\n    permalink: post.permalink,\n    createdTime: post.createdTime,\n    originalMessage: post.message,\n    caption,\n    hashtags,\n    finalText: caption + '\\n\\n' + hashtags.join(' '),\n    usedFallback,\n    mode\n  }\n};\n"
+      }
+    },
+    {
+      "id": "5f1c0a00-0000-4000-8000-000000000025",
+      "name": "Publish Now?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1960,
+        520
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "5f1c0a00-0000-4000-8000-000000000125",
+              "leftValue": "={{ $json.mode === 'auto' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "5f1c0a00-0000-4000-8000-000000000026",
+      "name": "Store Preview Or Queue",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2200,
+        640
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "language": "javaScript",
+        "jsCode": "// Not publishing now: keep the caption in the dashboard as a preview or as a post waiting for approval.\nconst post = $json;\nconst store = $getWorkflowStaticData('global');\nif (!Array.isArray(store.history)) store.history = [];\nif (!Array.isArray(store.processed)) store.processed = [];\n\nconst upsert = (e) => {\n  const i = store.history.findIndex((h) => h.sourceId === e.sourceId);\n  if (i >= 0) store.history[i] = { ...store.history[i], ...e };\n  else store.history.unshift(e);\n  store.history = store.history.slice(0, 100);\n};\n\nconst status = post.mode === 'approval' ? 'pending' : 'preview';\nupsert({\n  sourceId: post.sourceId, status, updatedAt: new Date().toISOString(), createdTime: post.createdTime,\n  originalMessage: post.originalMessage, finalText: post.finalText, imageUrl: post.imageUrl,\n  permalink: post.permalink, usedFallback: !!post.usedFallback, error: '', newPostId: ''\n});\n// A waiting post must not be queued again on the next run\nif (status === 'pending' && !store.processed.includes(post.sourceId)) store.processed.push(post.sourceId);\n\nreturn { json: { ok: true, sourceId: post.sourceId, status } };\n"
+      }
+    },
+    {
+      "id": "5f1c0a00-0000-4000-8000-000000000027",
+      "name": "Has Photo?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2200,
+        380
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "5f1c0a00-0000-4000-8000-000000000127",
+              "leftValue": "={{ $json.imageUrl }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "5f1c0a00-0000-4000-8000-000000000028",
+      "name": "Publish Photo",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2440,
+        300
+      ],
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "method": "POST",
+        "url": "=https://graph.facebook.com/{{ $('Config').first().json.graphVersion }}/{{ $('Config').first().json.targetPageId }}/photos",
+        "sendBody": true,
+        "contentType": "form-urlencoded",
+        "specifyBody": "keypair",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "url",
+              "value": "={{ $json.imageUrl }}"
+            },
+            {
+              "name": "caption",
+              "value": "={{ $json.finalText }}"
+            },
+            {
+              "name": "published",
+              "value": "true"
+            },
+            {
+              "name": "access_token",
+              "value": "={{ $('Config').first().json.targetPageToken }}"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "5f1c0a00-0000-4000-8000-000000000029",
+      "name": "Publish Text",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2440,
+        460
+      ],
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "method": "POST",
+        "url": "=https://graph.facebook.com/{{ $('Config').first().json.graphVersion }}/{{ $('Config').first().json.targetPageId }}/feed",
+        "sendBody": true,
+        "contentType": "form-urlencoded",
+        "specifyBody": "keypair",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "message",
+              "value": "={{ $json.finalText }}"
+            },
+            {
+              "name": "access_token",
+              "value": "={{ $('Config').first().json.targetPageToken }}"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "5f1c0a00-0000-4000-8000-000000000030",
+      "name": "Mark Processed",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2680,
+        380
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "language": "javaScript",
+        "jsCode": "// Runs after a publish attempt. The source post is remembered ONLY if Facebook accepted it,\n// so a failed publish is retried instead of being lost.\nconst post = $('Has Photo?').item.json;\nconst res = $json || {};\nconst store = $getWorkflowStaticData('global');\nif (!Array.isArray(store.processed)) store.processed = [];\nif (!Array.isArray(store.history)) store.history = [];\n\nconst upsert = (e) => {\n  const i = store.history.findIndex((h) => h.sourceId === e.sourceId);\n  if (i >= 0) store.history[i] = { ...store.history[i], ...e };\n  else store.history.unshift(e);\n  store.history = store.history.slice(0, 100);\n};\n\nconst common = {\n  sourceId: post.sourceId, updatedAt: new Date().toISOString(), finalText: post.finalText, imageUrl: post.imageUrl || '',\n  permalink: post.permalink || '', createdTime: post.createdTime || '', originalMessage: post.originalMessage || '',\n  usedFallback: !!post.usedFallback\n};\n\nconst newId = res.post_id || res.id;\nif (res.error || !newId) {\n  const e = res.error;\n  const msg = (e && (typeof e === 'string' ? e : (e.message || JSON.stringify(e)))) || 'Unexpected response from Facebook';\n  upsert({ ...common, status: 'failed', error: msg });\n  return { json: { ok: false, published: false, sourceId: post.sourceId, error: msg } };\n}\n\nif (!store.processed.includes(post.sourceId)) store.processed.push(post.sourceId);\nif (store.processed.length > 500) store.processed = store.processed.slice(-500);\nupsert({ ...common, status: 'published', newPostId: newId, publishedUrl: 'https://www.facebook.com/' + newId, error: '' });\nreturn { json: { ok: true, published: true, sourceId: post.sourceId, newPostId: newId } };\n"
+      }
+    }
+  ],
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Test Workflow": {
+      "main": [
+        [
+          {
+            "node": "Tag Manual",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tag Manual": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook Run": {
+      "main": [
+        [
+          {
+            "node": "Tag Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tag Run": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook Status": {
+      "main": [
+        [
+          {
+            "node": "Tag Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tag Status": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook Settings": {
+      "main": [
+        [
+          {
+            "node": "Tag Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tag Settings": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook Approve": {
+      "main": [
+        [
+          {
+            "node": "Tag Approve",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tag Approve": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook Config": {
+      "main": [
+        [
+          {
+            "node": "Tag Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tag Config": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook Check": {
+      "main": [
+        [
+          {
+            "node": "Tag Check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tag Check": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Is Status?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Status?": {
+      "main": [
+        [
+          {
+            "node": "Status Out",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Is Settings?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Settings?": {
+      "main": [
+        [
+          {
+            "node": "Settings Out",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Is Approve?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Approve?": {
+      "main": [
+        [
+          {
+            "node": "Load Approved",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Is Config?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Config?": {
+      "main": [
+        [
+          {
+            "node": "Config Out",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Is Check?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Check?": {
+      "main": [
+        [
+          {
+            "node": "Check Source Page",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fetch Source Posts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Source Page": {
+      "main": [
+        [
+          {
+            "node": "Check Target Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Target Page": {
+      "main": [
+        [
+          {
+            "node": "Check Ollama",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Ollama": {
+      "main": [
+        [
+          {
+            "node": "Check Out",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Approved": {
+      "main": [
+        [
+          {
+            "node": "Should Publish?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Should Publish?": {
+      "main": [
+        [
+          {
+            "node": "Has Photo?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Fetch Source Posts": {
+      "main": [
+        [
+          {
+            "node": "Filter New Posts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter New Posts": {
+      "main": [
+        [
+          {
+            "node": "Ollama Rewrite",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ollama Rewrite": {
+      "main": [
+        [
+          {
+            "node": "Build Caption",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Caption": {
+      "main": [
+        [
+          {
+            "node": "Publish Now?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Publish Now?": {
+      "main": [
+        [
+          {
+            "node": "Has Photo?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Store Preview Or Queue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Photo?": {
+      "main": [
+        [
+          {
+            "node": "Publish Photo",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Publish Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Publish Photo": {
+      "main": [
+        [
+          {
+            "node": "Mark Processed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Publish Text": {
+      "main": [
+        [
+          {
+            "node": "Mark Processed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": [],
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

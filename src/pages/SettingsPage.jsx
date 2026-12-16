@@ -6,6 +6,13 @@ export default function SettingsPage() {
   const [view, setView] = useState(null);
   const [serper, setSerper] = useState('');
   const [waha, setWaha] = useState('');
+  const EMPTY_FB = { targetPageId: '', targetPageToken: '', ollamaUrl: '' };
+  const [fb, setFb] = useState(EMPTY_FB);
+  const [fbDirty, setFbDirty] = useState(false);
+  const [fbHealth, setFbHealth] = useState(null);
+  const [fbChecking, setFbChecking] = useState(false);
+  const checkFb = async () => { setFbChecking(true); setFbHealth(null); try { setFbHealth((await api.fbCheck()).items); } catch (e) { setFbHealth([{ label: 'Check', ok: false, detail: e.message }]); } setFbChecking(false); };
+  const setFbField = (patch) => { setFb((f) => ({ ...f, ...patch })); setFbDirty(true); };
   const [keys, setKeys] = useState([]);
   const [msg, setMsg] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -13,7 +20,7 @@ export default function SettingsPage() {
   const [checking, setChecking] = useState(false);
   const check = async () => { setChecking(true); try { setHealth((await api.waHealth()).items); } catch (e) { setHealth([{ label: 'Check', ok: false, detail: e.message }]); } setChecking(false); };
 
-  const apply = (v) => { setView(v); setKeys(v.keys.map((k) => ({ name: k.name, value: '', set: k.set, last4: k.last4 }))); setSerper(''); setWaha(''); };
+  const apply = (v) => { setView(v); setKeys(v.keys.map((k) => ({ name: k.name, value: '', set: k.set, last4: k.last4 }))); setSerper(''); setWaha(''); setFbDirty(false); setFb({ targetPageId: (v.reposts && v.reposts.targetPageId) || '', targetPageToken: '', ollamaUrl: (v.reposts && v.reposts.ollamaUrl) || '' }); };
   useEffect(() => { api.settings().then(apply).catch((e) => setMsg({ tone: 'bad', text: e.message })); }, []);
 
   const setKey = (i, patch) => setKeys((ks) => ks.map((k, j) => (j === i ? { ...k, ...patch } : k)));
@@ -21,9 +28,11 @@ export default function SettingsPage() {
   async function save(extra = {}) {
     setSaving(true); setMsg(null);
     try {
-      const v = await api.saveSettings({ serperKey: serper, wahaKey: waha, keys: keys.map((k) => ({ name: k.name, value: k.value })), ...extra });
+      const v = await api.saveSettings({ serperKey: serper, wahaKey: waha, keys: keys.map((k) => ({ name: k.name, value: k.value })), ...(fbDirty ? { repost: fb } : {}), ...extra });
       apply(v);
-      if (v.wahaSync && !v.wahaSync.ok) setMsg({ tone: 'warn', text: 'Saved here, but n8n did not get the WAHA key: ' + v.wahaSync.error });
+      if (v.repostSync && !v.repostSync.ok) setMsg({ tone: 'warn', text: 'Saved here, but n8n did not get the Facebook details: ' + v.repostSync.error });
+      else if (v.repostSync) setMsg({ tone: 'ok', text: 'Saved. The Facebook details were sent to n8n. Press "Check Facebook connection" to test them.' });
+      else if (v.wahaSync && !v.wahaSync.ok) setMsg({ tone: 'warn', text: 'Saved here, but n8n did not get the WAHA key: ' + v.wahaSync.error });
       else if (v.wahaSync) setMsg({ tone: 'ok', text: 'Saved. The WAHA key was sent to n8n.' });
       else setMsg({ tone: 'ok', text: 'Saved.' });
     } catch (e) { setMsg({ tone: 'bad', text: e.message }); }
@@ -59,6 +68,31 @@ export default function SettingsPage() {
             <span className="hint">When you save, the dashboard sends this key to n8n. The WhatsApp sales AI workflows use it to send messages. Nothing to paste inside n8n.</span>
           </div>
           {view.waha.set && <div className="row-wrap"><button type="button" className="btn btn-secondary" onClick={() => save({ syncWaha: true })}>Send key to n8n again</button><button type="button" className="btn-link" onClick={() => save({ clearWaha: true })}>Remove saved key</button></div>}
+
+          <div className="card-head" style={{ marginTop: 24 }}><h2>Facebook reposts</h2>{view.reposts && view.reposts.connected ? <Chip tone="ok">Saved</Chip> : <Chip tone="warn">Not set</Chip>}</div>
+          <span className="hint">Used by Facebook reposts: posts are published on your page. The Ollama address is sent to n8n when you save. Nothing to type inside n8n. The token needs <code>pages_manage_posts</code>, <code>pages_read_engagement</code> and <code>pages_show_list</code>.</span>
+          <div className="two-col">
+            <div className="field">
+              <label htmlFor="fb-tgt-id">Your Facebook page ID</label>
+              <input id="fb-tgt-id" className="input" type="text" autoComplete="off" placeholder="e.g. 100098765432109" value={fb.targetPageId} onChange={(e) => setFbField({ targetPageId: e.target.value })} />
+            </div>
+            <div className="field">
+              <label htmlFor="fb-tgt-token">Your page access token</label>
+              <input id="fb-tgt-token" className="input" type="password" autoComplete="off" placeholder={view.reposts && view.reposts.targetToken.set ? `Saved ...${view.reposts.targetToken.last4}. Paste to replace.` : 'Paste the token'} value={fb.targetPageToken} onChange={(e) => setFbField({ targetPageToken: e.target.value })} />
+            </div>
+          </div>
+          <div className="field">
+            <label htmlFor="fb-ollama">Ollama address (writes the captions)</label>
+            <input id="fb-ollama" className="input" type="text" autoComplete="off" placeholder="http://host.docker.internal:11434" value={fb.ollamaUrl} onChange={(e) => setFbField({ ollamaUrl: e.target.value })} />
+            <span className="hint">n8n runs in Docker, so keep <code>host.docker.internal</code> when Ollama runs on this PC. Region, phone number and the AI model are on the Facebook reposts screen.</span>
+          </div>
+          <div className="row-wrap">
+            <button type="button" className="btn btn-secondary" onClick={checkFb} disabled={fbChecking || fbDirty || !(view.reposts && view.reposts.connected)} title={fbDirty ? 'Save first' : undefined}>{fbChecking ? <><Spinner /> Checking...</> : 'Check Facebook connection'}</button>
+            {view.reposts && view.reposts.connected && <button type="button" className="btn btn-secondary" onClick={() => save({ syncRepost: true })}>Send to n8n again</button>}
+            {view.reposts && view.reposts.connected && <button type="button" className="btn-link" onClick={() => save({ clearRepost: true })}>Remove saved Facebook details</button>}
+          </div>
+          {fbDirty && <span className="hint">You changed something. Press "Save settings" at the bottom, then check the connection.</span>}
+          {fbHealth && <ul className="list">{fbHealth.map((h, i) => <li key={i}><Chip tone={h.ok ? 'ok' : 'bad'}>{h.ok ? 'OK' : 'Problem'}</Chip> <strong>{h.label}</strong>: {h.detail}</li>)}</ul>}
 
           <div className="card-head" style={{ marginTop: 24 }}><h2>WhatsApp links and check</h2></div>
           <span className="hint">Set this link in WAHA (session webhooks, event <strong>message</strong>) so customer messages reach the Sales AI workflow:</span>

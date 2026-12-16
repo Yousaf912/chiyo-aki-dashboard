@@ -20,6 +20,9 @@ const stock = new Stock(config.dataDir);
 const social = new (require('./social').Social)(config.dataDir);
 const market = new (require('./market').Market)(config.dataDir, settings);
 const cnf = new (require('./cnf').Cnf)(config.dataDir, settings);
+const fbposts = new (require('./fbposts').FbPosts)(settings);
+const brand = new (require('./brand').Brand)(settings);
+const carvideo = new (require('./carvideo').CarVideo)(settings, fbposts, brand);
 
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
@@ -124,9 +127,11 @@ async function api(req, res, url) {
   if (p === '/api/settings' && m === 'POST') {
     const body = await readBody(req).catch((e) => ({ __error: e.message }));
     if (body.__error) return send(res, 400, { error: body.__error });
-    settings.update(body);
+    try { settings.update(body); } catch (e) { return send(res, e.status || 400, { error: e.message }); }
     const view = settings.publicView();
     if (typeof body.wahaKey === 'string' && body.wahaKey.trim() || body.clearWaha === true || body.syncWaha === true) view.wahaSync = await wa.syncWaha();
+    if ((body.repost && typeof body.repost === 'object') || body.syncRepost === true) view.repostSync = await fbposts.sync();
+    else if (body.clearRepost === true) view.repostSync = await fbposts.sync({ clear: true });
     return send(res, 200, view);
   }
 
@@ -251,6 +256,73 @@ async function api(req, res, url) {
       if (mm[2] === 'ai' && m === 'POST') { const b = await readBody(req).catch(() => ({})); return send(res, 200, await wa.setAi(id, b.enabled === true)); }
       if (mm[2] === 'read' && m === 'POST') return send(res, 200, await wa.markRead(id));
     } catch (e) { return waFail(e); }
+  }
+
+  // ---- Facebook reposts: photo/video + company caption -> short post (n8n workflow "Facebook post maker") -> your page
+  const fbFail = (e) => send(res, e.status || 502, { error: e.message });
+  if (p === '/api/fbposts' && m === 'GET') return send(res, 200, fbposts.list());
+  if (p === '/api/fbposts/media' && m === 'POST') { try { return send(res, 200, await fbposts.receiveMedia(req, url.searchParams.get('name'))); } catch (e) { return fbFail(e); } }
+  mm = p.match(/^\/api\/fbposts\/media\/([0-9a-f]{16})$/);
+  if (mm && m === 'GET') return fbposts.streamMedia(mm[1], req, res);
+  if (p === '/api/fbposts/check' && m === 'POST') { try { return send(res, 200, await fbposts.check()); } catch (e) { return fbFail(e); } }
+  if (p === '/api/fbposts/write' && m === 'POST') {
+    const body = await readBody(req, 256 * 1024).catch(() => null);
+    if (!body) return send(res, 400, { error: 'Could not read the request.' });
+    try { return send(res, 200, await fbposts.write(body)); } catch (e) { return fbFail(e); }
+  }
+  mm = p.match(/^\/api\/fbposts\/([0-9a-f]{12})\/(save|publish|discard)$/);
+  if (mm && m === 'POST') {
+    const body = await readBody(req, 64 * 1024).catch(() => null);
+    if (!body) return send(res, 400, { error: 'Could not read the request.' });
+    try {
+      if (mm[2] === 'save') return send(res, 200, fbposts.edit(mm[1], body.text));
+      if (mm[2] === 'discard') return send(res, 200, fbposts.discard(mm[1]));
+      return send(res, 200, await fbposts.publish(mm[1], body.text));
+    } catch (e) { return fbFail(e); }
+  }
+
+  // ---- Car video: details + pictures (n8n) -> caption / English-voice video -> your page
+  if (p === '/api/carvideo' && m === 'GET') return send(res, 200, carvideo.list());
+  if (p === '/api/carvideo/tools' && m === 'GET') { try { return send(res, 200, await carvideo.tools()); } catch (e) { return fbFail(e); } }
+  if (p === '/api/carvideo/research' && m === 'POST') {
+    const body = await readBody(req, 16 * 1024).catch(() => null);
+    if (!body) return send(res, 400, { error: 'Could not read the request.' });
+    try { return send(res, 200, await carvideo.research(body)); } catch (e) { return fbFail(e); }
+  }
+  if (p === '/api/carvideo/brand' && m === 'GET') return send(res, 200, brand.view());
+  if (p === '/api/carvideo/brand' && m === 'POST') {
+    const body = await readBody(req, 16 * 1024).catch(() => null);
+    if (!body) return send(res, 400, { error: 'Could not read the request.' });
+    try { return send(res, 200, brand.update(body)); } catch (e) { return fbFail(e); }
+  }
+  mm = p.match(/^\/api\/carvideo\/brand\/(logo|photo)(?:\/(remove))?$/);
+  if (mm) {
+    try {
+      if (m === 'GET' && !mm[2]) return brand.stream(mm[1], res);
+      if (m === 'POST' && mm[2]) return send(res, 200, brand.remove(mm[1]));
+      if (m === 'POST') return send(res, 200, await brand.upload(mm[1], req, url.searchParams.get('name')));
+    } catch (e) { return fbFail(e); }
+  }
+  mm = p.match(/^\/api\/carvideo\/([0-9a-f]{12})(?:\/(pic\/[\w-]{1,8}|video|download|pictures|save|rewrite|build|publish|discard))?$/);
+  if (mm) {
+    const id = mm[1]; const act = mm[2] || '';
+    try {
+      if (!act && m === 'GET') return send(res, 200, { ok: true, project: carvideo.view(carvideo.find(id)) });
+      if (act.startsWith('pic/') && m === 'GET') return await carvideo.streamPicture(id, act.slice(4), res);
+      if (act === 'video' && m === 'GET') return carvideo.streamVideo(id, req, res, false);
+      if (act === 'download' && m === 'GET') return carvideo.streamVideo(id, req, res, true);
+      if (act === 'pictures' && m === 'POST') return send(res, 200, await carvideo.receivePicture(id, req, url.searchParams.get('name')));
+      if (m === 'POST' && ['save', 'rewrite', 'build', 'publish', 'discard'].includes(act)) {
+        const body = await readBody(req, 128 * 1024).catch(() => null);
+        if (!body) return send(res, 400, { error: 'Could not read the request.' });
+        if (act === 'save') return send(res, 200, carvideo.edit(id, body));
+        if (act === 'rewrite') return send(res, 200, await carvideo.rewrite(id, body));
+        if (act === 'build') return send(res, 200, await carvideo.startBuild(id));
+        if (act === 'discard') return send(res, 200, carvideo.discard(id));
+        if (body.caption !== undefined || body.options) carvideo.edit(id, { caption: body.caption });
+        return send(res, 200, await carvideo.publish(id, body.kind === 'reel' ? 'reel' : 'photos', body));
+      }
+    } catch (e) { return fbFail(e); }
   }
 
   return send(res, 404, { error: 'Not found' });
