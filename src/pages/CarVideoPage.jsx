@@ -13,7 +13,36 @@ function ago(iso) {
   return Math.round(s / 86400) + ' days ago';
 }
 
-function BannerCard({ onMsg }) {
+// Small drawn preview of a video design, in the brand colours.
+function DesignPreview({ id, pal, pal3, pal4 }) {
+  const acc = (pal && pal.accent) || '#F26A21'; const light = (pal && pal.light) || '#F5783D'; const edge = (pal && pal.edge) || '#8D3207'; const dark = (pal && pal.dark) || '#4C200B';
+  if (id === 'smart') { const p4 = pal4 || { light: '#2A2018', edge: '#0E0A07', dark: '#14100C' }; return (
+    <span className="cv-prev" style={{ background: `radial-gradient(circle at 50% 40%, ${p4.light}, ${p4.edge})` }} aria-hidden="true">
+      <i className="pv-t" style={{ color: '#fff' }}>ENGINE</i><i className="pv-bar" style={{ color: p4.dark }}>1.5 L</i>
+      <i className="pv-ic a" style={{ borderColor: '#fff' }} /><i className="pv-ic b" style={{ borderColor: acc, background: acc }} /><i className="pv-ic c" style={{ borderColor: '#fff' }} /><i className="pv-pill" />
+    </span>
+  ); }
+  if (id === 'infographic') { const p3 = pal3 || { light: '#19A4E6', edge: '#08425E', dark: '#0F2E3D' }; return (
+    <span className="cv-prev" style={{ background: `radial-gradient(circle at 50% 40%, ${p3.light}, ${p3.edge})` }} aria-hidden="true">
+      <i className="pv-t" style={{ color: '#fff' }}>POWER?</i><i className="pv-bar" style={{ color: p3.dark }}>225 HP</i>
+      <i className="pv-stat" style={{ color: p3.dark }}>225</i><i className="pv-gauge" style={{ borderColor: acc }} /><i className="pv-pill" />
+    </span>
+  ); }
+  if (id === 'showroom') return (
+    <span className="cv-prev" style={{ background: `radial-gradient(circle at 50% 40%, ${light}, ${edge})` }} aria-hidden="true">
+      <i className="pv-t" style={{ color: '#fff' }}>POWER?</i><i className="pv-bar" style={{ color: dark }}>225 HP</i>
+      <i className="pv-card" /><i className="pv-pill" />
+    </span>
+  );
+  return (
+    <span className="cv-prev" style={{ background: '#0b0c0f' }} aria-hidden="true">
+      <i className="pv-h1">MEET THE</i><i className="pv-h2" style={{ color: acc }}>NEW CAMRY</i>
+      <i className="pv-card" style={{ borderColor: acc }} /><i className="pv-pill" />
+    </span>
+  );
+}
+
+function BannerCard({ onMsg, onChanged }) {
   const [b, setB] = useState(null);
   const [busy, setBusy] = useState('');
   const [open, setOpen] = useState(false);
@@ -24,16 +53,16 @@ function BannerCard({ onMsg }) {
   const setTrust = (i, v) => setB((c) => { const t = [0, 1, 2].map((k) => (c.trust && c.trust[k]) || ''); t[i] = v; return { ...c, trust: t }; });
   async function save() {
     setBusy('save');
-    try { const d = await api.cvBrandSave({ companyName: b.companyName, personName: b.personName, role: b.role, email: b.email, phone: b.phone, tagline: b.tagline, ctaHeadline: b.ctaHeadline, trust: trust.filter(Boolean), banner: b.banner }); setB(d.brand); onMsg({ tone: 'ok', text: 'Banner details saved. They are used in every new video.' }); }
+    try { const d = await api.cvBrandSave({ companyName: b.companyName, personName: b.personName, role: b.role, email: b.email, phone: b.phone, tagline: b.tagline, ctaHeadline: b.ctaHeadline, trust: trust.filter(Boolean), banner: b.banner, color: b.color || '' }); setB(d.brand); if (onChanged) onChanged(); onMsg({ tone: 'ok', text: 'Banner details saved. They are used in every new video.' }); }
     catch (e) { onMsg({ tone: 'bad', text: e.message }); }
     setBusy('');
   }
   async function pick(kind, e) {
     const f = e.target.files && e.target.files[0]; if (!f) return; setBusy(kind);
-    try { const d = await api.cvBrandUpload(kind, f); setB((c) => ({ ...c, hasLogo: d.brand.hasLogo, hasPhoto: d.brand.hasPhoto, v: d.brand.v })); } catch (err) { onMsg({ tone: 'bad', text: err.message }); }
+    try { const d = await api.cvBrandUpload(kind, f); setB((c) => ({ ...c, hasLogo: d.brand.hasLogo, hasPhoto: d.brand.hasPhoto, v: d.brand.v, palette: d.brand.palette, colorFromLogo: d.brand.colorFromLogo })); if (onChanged) onChanged(); } catch (err) { onMsg({ tone: 'bad', text: err.message }); }
     setBusy(''); e.target.value = '';
   }
-  async function drop(kind) { setBusy(kind); try { const d = await api.cvBrandRemove(kind); setB((c) => ({ ...c, hasLogo: d.brand.hasLogo, hasPhoto: d.brand.hasPhoto, v: d.brand.v })); } catch (err) { onMsg({ tone: 'bad', text: err.message }); } setBusy(''); }
+  async function drop(kind) { setBusy(kind); try { const d = await api.cvBrandRemove(kind); setB((c) => ({ ...c, hasLogo: d.brand.hasLogo, hasPhoto: d.brand.hasPhoto, v: d.brand.v, palette: d.brand.palette, colorFromLogo: d.brand.colorFromLogo })); if (onChanged) onChanged(); } catch (err) { onMsg({ tone: 'bad', text: err.message }); } setBusy(''); }
   const summary = [b.personName, b.companyName].filter(Boolean).join(' at ') || 'Not filled in yet';
   return (
     <section className="card card-lg" aria-labelledby="cv-banner">
@@ -59,6 +88,12 @@ function BannerCard({ onMsg }) {
             <div className="field"><label htmlFor="br-role">Your role</label><input id="br-role" className="input" placeholder="Vehicle Export Consultant" value={b.role} maxLength={50} onChange={(e) => up('role', e.target.value)} /></div>
             <div className="field"><label htmlFor="br-email">Email or website</label><input id="br-email" className="input" value={b.email} maxLength={60} onChange={(e) => up('email', e.target.value)} /></div>
             <div className="field"><label htmlFor="br-phone">WhatsApp number</label><input id="br-phone" className="input" placeholder="+92 341 2631056" value={b.phone} onChange={(e) => up('phone', e.target.value)} /></div>
+          </div>
+          <h3 className="cv-h">Brand colour</h3>
+          <div className="cv-color">
+            <span className="cv-swatch" style={{ background: (b.palette && b.palette.accent) || '#F26A21' }} aria-hidden="true" />
+            <div className="field"><label htmlFor="br-color">Colour used in the videos <span className="hint">(optional)</span></label><input id="br-color" className="input" placeholder="#F26A21" maxLength={7} value={b.color || ''} onChange={(e) => up('color', e.target.value.trim())} /></div>
+            <span className="hint">{b.color ? 'Your own colour.' : b.colorFromLogo ? 'Taken from your logo. Type a colour such as #1E88E5 to change it.' : 'Upload a logo and the colour is taken from it.'}</span>
           </div>
           <h3 className="cv-h">Last screen</h3>
           <div className="cv-grid">
@@ -183,7 +218,7 @@ export default function CarVideoPage() {
       {error && <Alert tone="bad">{error}</Alert>}
       {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
 
-      <BannerCard onMsg={setMsg} />
+      <BannerCard onMsg={setMsg} onChanged={() => loadList()} />
 
       <form className="card card-lg" onSubmit={find}>
         <div className="card-head"><h2>Which vehicle?</h2></div>
@@ -252,7 +287,7 @@ export default function CarVideoPage() {
             <div className="cv-add">
               <input ref={fileRef} className="input" type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" onChange={upload} disabled={busy === 'upload'} aria-label="Add your own picture" />
               {busy === 'upload' && <span className="hint"><Spinner /> Uploading...</span>}
-              <span className="hint">Your own pictures: JPG, PNG or WEBP, up to 15 MB. Landscape pictures look best.</span>
+              <span className="hint">Your own pictures: JPG, PNG or WEBP, up to 15 MB. Landscape pictures look best. To make your pictures look professional first, use the <strong>Photo studio</strong> menu, then upload the results here.</span>
             </div>
           </section>
 
@@ -275,6 +310,19 @@ export default function CarVideoPage() {
 
           <section className="card card-lg" aria-labelledby="cv-out">
             <div className="card-head"><h2 id="cv-out">Post or make a video</h2></div>
+            <fieldset className="cv-designs">
+              <legend className="cv-h">Video design</legend>
+              <div className="cv-design-list">
+                {(data.designs || []).map((d) => (
+                  <label key={d.id} className={'cv-design' + ((p.options.design || 'classic') === d.id ? ' on' : '')}>
+                    <input type="radio" name="cv-design" value={d.id} checked={(p.options.design || 'classic') === d.id} onChange={() => { setOpt({ design: d.id }); }} onBlur={persist} />
+                    <DesignPreview id={d.id} pal={data.palette} pal3={data.palette3} pal4={data.palette4} />
+                    <span className="cv-design-name">{d.name}</span>
+                    <span className="hint">{d.note}</span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
             <div className="cv-opts">
               <label className="cv-check"><input type="checkbox" checked={p.options.voice} onChange={(e) => setOpt({ voice: e.target.checked })} /> English voiceover</label>
               <label className="cv-check"><input type="checkbox" checked={p.options.banner !== false} onChange={(e) => setOpt({ banner: e.target.checked })} /> Banner with your photo and logo</label>

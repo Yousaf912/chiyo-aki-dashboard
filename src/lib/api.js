@@ -63,6 +63,27 @@ export const api = {
   cvBuild: (id) => call(`/api/carvideo/${id}/build`, { method: 'POST', body: '{}' }),
   cvPublish: (id, body) => call(`/api/carvideo/${id}/publish`, { method: 'POST', body: JSON.stringify(body) }),
   cvDiscard: (id) => call(`/api/carvideo/${id}/discard`, { method: 'POST', body: '{}' }),
+  psList: () => call('/api/photostudio'),
+  psStatus: () => call('/api/photostudio/status'),
+  psMake: (id, body) => call(`/api/photostudio/${id}/make`, { method: 'POST', body: JSON.stringify(body) }),
+  psPosterInfo: () => call('/api/photostudio/poster-info'),
+  psPosterSuggest: (text) => call('/api/photostudio/poster-suggest', { method: 'POST', body: JSON.stringify({ text }) }),
+  psPoster: (id, body) => call(`/api/photostudio/${id}/poster`, { method: 'POST', body: JSON.stringify(body) }),
+  psRemove: (id) => call(`/api/photostudio/${id}/remove`, { method: 'POST', body: '{}' }),
+  psUpload: async (file) => {
+    const r = await fetch('/api/photostudio/upload?name=' + encodeURIComponent(file.name), { method: 'POST', body: file, headers: { 'Content-Type': file.type || 'application/octet-stream' } });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || 'The upload failed.');
+    return d;
+  },
+  psBgUpload: async (file) => {
+    const r = await fetch('/api/photostudio/backgrounds/upload?name=' + encodeURIComponent(file.name), { method: 'POST', body: file, headers: { 'Content-Type': file.type || 'application/octet-stream' } });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || 'The upload failed.');
+    return d;
+  },
+  psBgUpdate: (id, body) => call(`/api/photostudio/backgrounds/${id}/update`, { method: 'POST', body: JSON.stringify(body) }),
+  psBgRemove: (id) => call(`/api/photostudio/backgrounds/${id}/remove`, { method: 'POST', body: '{}' }),
   cvBrand: () => call('/api/carvideo/brand'),
   cvBrandSave: (body) => call('/api/carvideo/brand', { method: 'POST', body: JSON.stringify(body) }),
   cvBrandRemove: (kind) => call(`/api/carvideo/brand/${kind}/remove`, { method: 'POST', body: '{}' }),

@@ -9,6 +9,15 @@ services:
         required: false
     extra_hosts:
       - "host.docker.internal:host-gateway"
+    environment:
+      STUDIO_URL: http://photo-studio:8000
     volumes:
       - ./data:/app/data
+    restart: unless-stopped
+
+  # Free "photo studio" for the Car video screen: cuts the car out of your own pictures, puts your logo on the
+  # number plate and places the car on a studio background. Pictures stay on this computer.
+  photo-studio:
+    build: ./studio
+    container_name: chiyo-aki-photo-studio
     restart: unless-stopped

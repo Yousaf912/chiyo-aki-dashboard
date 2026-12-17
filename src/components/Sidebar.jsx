@@ -1,12 +1,14 @@
-import { IconGlobe, IconUsers, IconRepeat, IconChat, IconPlus, IconKey, IconCar, IconCalc } from './Icons.jsx';
+import { IconGlobe, IconUsers, IconRepeat, IconChat, IconPlus, IconKey, IconCar, IconCalc, IconImage } from './Icons.jsx';
 
 function Dot({ ok }) { return <span className={'dot ' + (ok === true ? '' : ok === false ? 'off' : 'unknown')} />; }
 
-const OTHER = [
+const OTHER_BEFORE_EDIT_STUDIO = [
   { path: '/market-research', label: 'Market research', Icon: IconGlobe },
   { path: '/japan-cnf', label: 'Japan price (CNF)', Icon: IconCalc },
   { path: '/facebook-reposts', label: 'Facebook reposts', Icon: IconRepeat },
-  { path: '/car-video', label: 'Car video', Icon: IconCar },
+];
+
+const OTHER_AFTER_EDIT_STUDIO = [
   { path: '/whatsapp', label: 'WhatsApp sales AI', Icon: IconChat },
 ];
 
@@ -14,9 +16,10 @@ export default function Sidebar({ route, status, collapsed }) {
   const inWebsite = route.parts[0] === 'website-data';
   const inStock = route.parts[0] === 'stock';
   const inFind = route.parts[0] === 'find-customers';
+  const inEditStudio = route.parts[0] === 'car-video' || route.parts[0] === 'photo-studio';
   const section = route.parts[1];
   const link = (path, label, extra = {}) => (
-    <a className={'nav' + ((route.path === path || route.path.startsWith(path + '/')) ? ' active' : '') + (extra.className ? ' ' + extra.className : '')} href={'#' + path} aria-label={label} title={collapsed ? label : undefined} aria-current={(route.path === path || route.path.startsWith(path + '/')) ? 'page' : undefined}>
+    <a className={(extra.variant || 'nav') + ((route.path === path || route.path.startsWith(path + '/')) ? ' active' : '') + (extra.className ? ' ' + extra.className : '')} href={'#' + path} aria-label={label} title={collapsed ? label : undefined} aria-current={(route.path === path || route.path.startsWith(path + '/')) ? 'page' : undefined}>
       {extra.Icon ? <extra.Icon /> : null}<span className="nav-text">{label}</span>
     </a>
   );
@@ -53,7 +56,19 @@ export default function Sidebar({ route, status, collapsed }) {
             <a className={'sub' + (section === 'list' ? ' active' : '')} href="#/stock/list" aria-current={section === 'list' ? 'page' : undefined}><span className="nav-text">Stock list</span></a>
           </>
         )}
-        {OTHER.map(({ path, label, Icon }) => <div key={path} style={{ display: 'contents' }}>{link(path, label, { Icon })}</div>)}
+        {OTHER_BEFORE_EDIT_STUDIO.map(({ path, label, Icon }) => <div key={path} style={{ display: 'contents' }}>{link(path, label, { Icon })}</div>)}
+        <div className="nav-group" role="group" aria-label="Edit Studio">
+          <a className={'nav' + (inEditStudio ? ' active' : '')} href="#/car-video" aria-label="Edit Studio" title={collapsed ? 'Edit Studio' : undefined}>
+            <IconImage /><span className="nav-text">Edit Studio</span>
+          </a>
+          {inEditStudio && (
+            <>
+              {link('/car-video', 'Creat Video', { variant: 'sub' })}
+              {link('/photo-studio', 'Edit Photo', { variant: 'sub' })}
+            </>
+          )}
+        </div>
+        {OTHER_AFTER_EDIT_STUDIO.map(({ path, label, Icon }) => <div key={path} style={{ display: 'contents' }}>{link(path, label, { Icon })}</div>)}
         {link('/settings', 'Settings', { Icon: IconKey })}
         {link('/add-workflow', 'Add workflow', { Icon: IconPlus, className: 'dashed' })}
       </nav>

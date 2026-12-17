@@ -30,5 +30,6 @@ export const IconBack = make(<path d="M15 5l-7 7 7 7" />);
 export const IconInfo = make(<><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8v.01" /></>);
 export const IconTrash = make(<><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></>);
 export const IconUpload = make(<path d="M12 16V4M7 9l5-5 5 5M4 20h16" />);
+export const IconImage = make(<><rect x="3.5" y="5" width="17" height="14" rx="2.5" /><circle cx="9" cy="10" r="1.6" /><path d="M4 17l5-4.5 3.5 3 3-2.5 4.5 4" /></>);
 export const IconCar = make(<><path d="M4 16v-4l2-5h12l2 5v4M4 16h16M4 16v2h3v-2M17 16v2h3v-2" /><circle cx="8" cy="13" r=".6" /><circle cx="16" cy="13" r=".6" /></>);
 export const IconCalc = make(<><rect x="5" y="3" width="14" height="18" rx="2" /><path d="M8 7h8M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01" /></>);

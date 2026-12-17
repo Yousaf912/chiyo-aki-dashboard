@@ -11,7 +11,7 @@
         -520
       ],
       "parameters": {
-        "content": "## Facebook post maker\n**Flow:** the dashboard sends the company caption + your region -> remove contacts, links and tags -> Ollama finds the vehicle and specs -> look up what people in your region search for -> Ollama picks the best hashtags and a short hook -> a short post comes back to the dashboard. The dashboard shows it, you edit, and it publishes to your page with your photo or video.\n\n### Setup (nothing to type in n8n)\n1. **Activate** this workflow.\n2. In the Chiyo Aki dashboard open **Settings > Facebook reposts**: enter your page ID + token and the Ollama address, then **Save**. The dashboard sends the Ollama address here and makes its own secret key.\n3. Press **Check Facebook connection**. Every line should say OK.\n4. Open **Facebook reposts** in the dashboard.\n\nYour page token needs: pages_manage_posts, pages_read_engagement, pages_show_list. This workflow never sees it.\nIf you import this workflow again, press Save again in the dashboard.",
+        "content": "## Facebook post maker\n**Flow:** the dashboard sends the company caption + your region -> remove contacts, links and tags -> Ollama finds the vehicle and specs -> look up what people in your region search for -> Ollama picks the best hashtags and a short hook -> a short post comes back to the dashboard. The dashboard shows it, you edit, and it publishes to your page with your photo or video.\n\n### Setup (nothing to type in n8n)\n1. **Activate** this workflow.\n2. In the Chiyo Aki dashboard open **Settings > Facebook reposts**: enter your page ID + token and the Ollama address, then **Save**. The dashboard sends the Ollama address here and makes its own secret key.\n3. Press **Check Facebook connection**. Every line should say OK.\n4. Open **Facebook reposts** in the dashboard.\n\nYour page token needs: pages_manage_posts, pages_read_engagement, pages_show_list. This workflow never sees it.\nIf you import this workflow again, press Save again in the dashboard.\n\n### Car video research (Gemini)\nThe **Car video** screen uses Gemini with Google Search to find the exact vehicle (right generation and trim), checked details and picture pages, and to write the voiceover. It uses the same **Google Gemini(PaLM) Api** credential as your other workflows: open the nodes *Gemini Car Research* and *Car Script AI* once after import and select your credential if it is not selected. Pictures come from Wikimedia Commons and Openverse (free licences) and from the pages Gemini found (marked *Check rights*). SearXNG and Ollama are only used when Gemini does not answer.\n",
         "height": 400,
         "width": 600
       }
@@ -652,7 +652,7 @@
       "parameters": {
         "mode": "runOnceForEachItem",
         "language": "javaScript",
-        "jsCode": "// Step 4: build the short post. The layout is fixed here (not by the AI) so it always stays short and clean.\nconst prep = $('Prepare').first().json;\nconst ex = $('Parse Extract').first().json;\nconst col = $('Collect Suggestions').first().json;\nconst ai = $input.item.json || {};\nconst strip = (v, n) => String(v == null ? '' : v).replace(/https?:\\/\\/\\S+|www\\.\\S+/gi, ' ').replace(/[\\w.+-]+@[\\w-]+\\.[\\w.-]+/g, ' ').replace(/\\+?\\d[\\d\\s().-]{7,}\\d/g, ' ').replace(/#[\\p{L}\\p{N}_]+/gu, ' ').replace(/\\s+/g, ' ').trim().slice(0, n);\nconst blocked = (s) => { const l = s.toLowerCase(); return prep.blockWords.some((w) => l.includes(w)); };\n\nif (!ex.vehicle && !ex.specs.length) return { json: { ok: false, error: 'I could not find a vehicle or its details in that caption. Paste the full company caption.' } };\n\nlet data = null;\ntry {\n  let t = String(ai.response || '').trim().replace(/^```(?:json)?/i, '').replace(/```$/, '').trim();\n  const a = t.indexOf('{'), b = t.lastIndexOf('}');\n  if (a >= 0 && b > a) data = JSON.parse(t.slice(a, b + 1));\n} catch (e) { data = null; }\n\nlet hook = data ? strip(data.hook, 100) : '';\nif (blocked(hook) || hook.split(' ').length > 16) hook = '';\nconst allowed = new Map(col.candidates.map((c) => [c.toLowerCase(), c]));\nlet tags = [];\nif (data && Array.isArray(data.hashtags)) tags = data.hashtags.map((h) => allowed.get(String(h).trim().toLowerCase().replace(/^#?/, '#'))).filter(Boolean);\nconst aiTags = tags.length > 0;\nfor (const c of col.candidates) { if (tags.length >= 6) break; if (!tags.includes(c)) tags.push(c); }\ntags = tags.slice(0, 6);\n\nconst lines = ['\ud83d\ude99 ' + (ex.vehicle || ex.base)];\nif (hook) lines.push(hook);\nif (ex.specs.length) lines.push('', ...ex.specs.map((s) => '\u2714 ' + s));\nif (prep.phone) lines.push('', '\ud83d\udcde ' + prep.phone);\nlines.push('', tags.join(' '));\nconst text = lines.join('\\n');\nreturn { json: { ok: true, text, vehicle: ex.vehicle || ex.base, specs: ex.specs, hook, hashtags: tags, keywords: col.keywords.slice(0, 8), region: prep.region, removedLines: prep.removed, usedFallback: ex.usedFallback || !data, searchWorked: col.searchWorked, aiHashtags: aiTags } };\n"
+        "jsCode": "// Step 4: build the short post. The layout is fixed here (not by the AI) so it always stays short and clean.\nconst prep = $('Prepare').first().json;\nconst ex = $('Parse Extract').first().json;\nconst col = $('Collect Suggestions').first().json;\nconst ai = $input.item.json || {};\nconst strip = (v, n) => String(v == null ? '' : v).replace(/https?:\\/\\/\\S+|www\\.\\S+/gi, ' ').replace(/[\\w.+-]+@[\\w-]+\\.[\\w.-]+/g, ' ').replace(/\\+?\\d[\\d\\s().-]{7,}\\d/g, ' ').replace(/#[\\p{L}\\p{N}_]+/gu, ' ').replace(/\\s+/g, ' ').trim().slice(0, n);\nconst blocked = (s) => { const l = s.toLowerCase(); return prep.blockWords.some((w) => l.includes(w)); };\n\nif (!ex.vehicle && !ex.specs.length) return { json: { ok: false, error: 'I could not find a vehicle or its details in that caption. Paste the full company caption.' } };\n\nlet data = null;\ntry {\n  let t = String(ai.response || '').trim().replace(/^```(?:json)?/i, '').replace(/```$/, '').trim();\n  const a = t.indexOf('{'), b = t.lastIndexOf('}');\n  if (a >= 0 && b > a) data = JSON.parse(t.slice(a, b + 1));\n} catch (e) { data = null; }\n\nlet hook = data ? strip(data.hook, 100) : '';\nif (blocked(hook) || hook.split(' ').length > 16) hook = '';\nconst allowed = new Map(col.candidates.map((c) => [c.toLowerCase(), c]));\nlet tags = [];\nif (data && Array.isArray(data.hashtags)) tags = data.hashtags.map((h) => allowed.get(String(h).trim().toLowerCase().replace(/^#?/, '#'))).filter(Boolean);\nconst aiTags = tags.length > 0;\nfor (const c of col.candidates) { if (tags.length >= 6) break; if (!tags.includes(c)) tags.push(c); }\ntags = tags.slice(0, 6);\n\nconst lines = ['🚙 ' + (ex.vehicle || ex.base)];\nif (hook) lines.push(hook);\nif (ex.specs.length) lines.push('', ...ex.specs.map((s) => '✔ ' + s));\nif (prep.phone) lines.push('', '📞 ' + prep.phone);\nlines.push('', tags.join(' '));\nconst text = lines.join('\\n');\nreturn { json: { ok: true, text, vehicle: ex.vehicle || ex.base, specs: ex.specs, hook, hashtags: tags, keywords: col.keywords.slice(0, 8), region: prep.region, removedLines: prep.removed, usedFallback: ex.usedFallback || !data, searchWorked: col.searchWorked, aiHashtags: aiTags } };\n"
       }
     },
     {
@@ -950,7 +950,7 @@
             },
             {
               "name": "gsrsearch",
-              "value": "={{ $('Car Prepare').first().json.wikiQuery }}"
+              "value": "={{ $('Gemini Car Read').first().json.commons || $('Car Prepare').first().json.wikiQuery }}"
             },
             {
               "name": "gsrnamespace",
@@ -1014,7 +1014,7 @@
           ]
         },
         "options": {
-          "timeout": 25000
+          "timeout": 15000
         }
       }
     },
@@ -1049,7 +1049,7 @@
           ]
         },
         "options": {
-          "timeout": 25000
+          "timeout": 15000
         }
       }
     },
@@ -1084,7 +1084,7 @@
           ]
         },
         "options": {
-          "timeout": 25000
+          "timeout": 15000
         }
       }
     },
@@ -1106,7 +1106,7 @@
           "parameters": [
             {
               "name": "q",
-              "value": "={{ $('Car Prepare').first().json.imageQuery2 }}"
+              "value": "={{ $('Gemini Car Read').first().json.imageQueries[1] || $('Car Prepare').first().json.imageQuery2 }}"
             },
             {
               "name": "format",
@@ -1123,7 +1123,7 @@
           ]
         },
         "options": {
-          "timeout": 25000
+          "timeout": 12000
         }
       }
     },
@@ -1145,7 +1145,7 @@
           "parameters": [
             {
               "name": "q",
-              "value": "={{ $('Car Prepare').first().json.imageQuery }}"
+              "value": "={{ $('Gemini Car Read').first().json.imageQueries[0] || $('Car Prepare').first().json.imageQuery }}"
             },
             {
               "name": "format",
@@ -1162,7 +1162,7 @@
           ]
         },
         "options": {
-          "timeout": 25000
+          "timeout": 12000
         }
       }
     },
@@ -1178,7 +1178,7 @@
       "parameters": {
         "mode": "runOnceForEachItem",
         "language": "javaScript",
-        "jsCode": "// Car video, step 2: sort what the searches returned into text snippets (for facts) and picture candidates.\nconst prep = $('Car Prepare').first().json;\nconst domain = (u) => { try { return new URL(u).hostname.replace(/^www\\./, ''); } catch (e) { return ''; } };\nconst strip = (h) => String(h == null ? '' : h).replace(/<[^>]*>/g, ' ').replace(/&amp;/g, '&').replace(/\\s+/g, ' ').trim();\nconst mainWord = (prep.model.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 2).sort((a, b) => b.length - a.length)[0]) || prep.model.toLowerCase();\nconst makeWord = prep.make.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)[0] || '';\nconst relevant = (s) => { const l = s.toLowerCase(); return l.includes(mainWord) && (!makeWord || l.includes(makeWord)); };\n\nconst snippets = []; const seen = new Set(); let specsError = '';\nconst yearOk = (txt) => { const ys = (txt.match(/\\b(?:19[89]\\d|20[0-3]\\d)\\b/g) || []).map(Number); const y = Number(prep.year); return !ys.length || !y || ys.some((v) => Math.abs(v - y) <= 1); }; // a snippet that only talks about other years is about another generation\nfor (const n of ['Web Specs 1', 'Web Specs 2', 'Web Specs 3']) {\n  const j = $(n).first().json || {};\n  if (j.error) { specsError = (j.error && j.error.message) || 'search failed'; continue; }\n  for (const x of (Array.isArray(j.results) ? j.results : [])) {\n    const url = String(x.url || ''); const text = strip((x.title || '') + '. ' + (x.content || ''));\n    if (!url || seen.has(url) || !relevant(text) || !yearOk(text)) continue;\n    seen.add(url); snippets.push({ n: snippets.length + 1, domain: domain(url), text: text.slice(0, 420) });\n    if (snippets.length >= 14) break;\n  }\n}\n\nconst pictures = []; const seenImg = new Set(); const seenName = new Set(); let wikiError = '';\nconst nameKey = (u) => { try { return decodeURIComponent(new URL(u).pathname.split('/').pop() || '').toLowerCase().replace(/\\.\\w+$/, '').replace(/[-_]?\\d{2,4}x\\d{2,4}/, '').replace(/[^a-z0-9]/g, ''); } catch (e) { return ''; } };\nconst variantWords = prep.variant.toLowerCase().split(/[^a-z0-9.]+/).filter((w) => w.length >= 3 && !/^\\d+$/.test(w)).slice(0, 3);\nconst score = (text, w, h, free) => {\n  const l = text.toLowerCase(); let sc = 0;\n  if (prep.year && l.includes(prep.year)) sc += 3;\n  const ys = (l.match(/\\b(?:19[89]\\d|20[0-3]\\d)\\b/g) || []).map(Number); if (prep.year && ys.length && ys.every((v) => Math.abs(v - Number(prep.year)) >= 2)) sc -= 3;\n  sc += Math.min(3, variantWords.filter((v) => l.includes(v)).length);\n  if (w) { sc += w >= 1600 ? 3 : w >= 1200 ? 2 : w >= 800 ? 1 : w < 500 ? -3 : 0; if (h && w > h * 1.15) sc += 1; if (h && w < h) sc -= 1; }\n  if (/\\b(logos?|icons?|vector|clipart|toys?|diecast|lego|sketch|drawing|stickers?|wallpapers?|rims?|wheel covers?|tyres?|tires?|seat covers?|accessor\\w*|keychains?|mats?)\\b/.test(l)) sc -= 4;\n  if (free) sc += 1;\n  return sc;\n};\nconst angleOf = (text) => (/interior|dashboard|cockpit|cabin|steering|infotainment|console|seats\\b|rear seat|trunk|boot space/i.test(text) ? 'interior' : 'exterior');\nconst wj = $('Wiki Images').first().json || {};\nif (wj.error) wikiError = (wj.error && wj.error.message) || 'failed';\nconst pages = wj.query && wj.query.pages ? Object.values(wj.query.pages) : [];\nfor (const p of pages) {\n  const ii = p.imageinfo && p.imageinfo[0]; if (!ii || !/^image\\/(jpeg|png)$/.test(ii.mime || '') || (ii.width || 0) < 900) continue;\n  const title = String(p.title || '').replace(/^File:/, '').replace(/\\.\\w+$/, '').replace(/[_]+/g, ' ');\n  const desc = strip(ii.extmetadata && ii.extmetadata.ImageDescription && ii.extmetadata.ImageDescription.value);\n  if (!relevant(title + ' ' + desc)) continue;\n  if (seenImg.has(ii.url)) continue; seenImg.add(ii.url);\n  const em = ii.extmetadata || {};\n  pictures.push({ id: 'w' + (pictures.length + 1), title: title.slice(0, 90), thumbUrl: ii.thumburl || ii.url, fullUrl: ii.url, source: 'Wikimedia Commons', pageUrl: ii.descriptionurl || '', license: strip(em.LicenseShortName && em.LicenseShortName.value).slice(0, 40), author: strip(em.Artist && em.Artist.value).slice(0, 60), rights: 'free', angle: angleOf(title + ' ' + desc), score: score(title + ' ' + desc, ii.width, ii.height, true), width: ii.width || 0 });\n  if (pictures.length >= 8) break;\n}\nlet webCount = 0; let imagesError = '';\nfor (const n of ['Web Images', 'Web Images 2']) {\n  const ij = $(n).first().json || {};\n  if (ij.error) { imagesError = (ij.error && ij.error.message) || 'failed'; continue; }\n  for (const x of (Array.isArray(ij.results) ? ij.results : [])) {\n    const src = String(x.img_src || ''); if (!/^https:\\/\\//i.test(src) || seenImg.has(src)) continue;\n    const title = strip(x.title); if (!relevant(title + ' ' + (x.url || ''))) continue;\n    const k = nameKey(src); if (k && k.length > 6 && seenName.has(k)) continue;\n    const rm = /(\\d{3,5})\\s*[x\\u00d7]\\s*(\\d{3,5})/.exec(String(x.resolution || '')); const w = rm ? Number(rm[1]) : 0; const h = rm ? Number(rm[2]) : 0;\n    seenImg.add(src); if (k) seenName.add(k);\n    pictures.push({ id: 'i' + (++webCount), title: title.slice(0, 90), thumbUrl: String(x.thumbnail_src || src), fullUrl: src, source: domain(x.url || src), pageUrl: String(x.url || ''), license: '', author: '', rights: 'check', angle: n === 'Web Images 2' && angleOf(title + ' ' + src) !== 'interior' ? 'interior' : angleOf(title + ' ' + src), score: score(title + ' ' + (x.url || '') + ' ' + src, w, h, false), width: w });\n    if (webCount >= 16) break;\n  }\n}\n// best first, but a mix: the best exterior pictures, then the best interior ones, then the rest\npictures.sort((a, b) => b.score - a.score);\nconst ext = pictures.filter((p) => p.angle !== 'interior'), inn = pictures.filter((p) => p.angle === 'interior');\nconst ordered = [...ext.slice(0, 4), ...inn.slice(0, 2), ...ext.slice(4), ...inn.slice(2)].slice(0, 14).filter((p) => p.score > -4 || ext.length + inn.length <= 3);\npictures.length = 0; ordered.forEach((p, i) => { p.rank = i + 1; pictures.push(p); });\n// Wikipedia article text (only when it is about this model and this year), cut into paragraphs\nif (prep.details) { snippets.unshift({ n: 0, domain: 'your details', text: prep.details.replace(/\\n+/g, '. ').slice(0, 900) }); snippets.forEach((x, i) => { x.n = i + 1; }); }\nconst corpus = snippets.map((x) => ({ domain: x.domain, text: x.text }));\nif (prep.details) for (const l of prep.details.split('\\n')) corpus.push({ domain: 'your details', text: l });\nlet wikiUsed = ''; let wikiPageError = '';\ntry {\n  const pk = $('Wiki Pick').first().json || {}; const wp = $('Wiki Page').first().json || {};\n  if (wp.error) wikiPageError = (wp.error && wp.error.message) || 'failed';\n  const pg = wp.query && wp.query.pages ? Object.values(wp.query.pages)[0] : null;\n  const text = pg && typeof pg.extract === 'string' && pk.title ? pg.extract : '';\n  if (text) {\n    const head = text.slice(0, 8000); let ok = prep.year && head.includes(prep.year);\n    const rg = head.match(/(\\d{4})\\s*[\\u2013\\-]\\s*(present|\\d{4})/); if (!ok && rg && prep.year) ok = Number(rg[1]) <= Number(prep.year) && (rg[2] === 'present' || Number(rg[2]) >= Number(prep.year));\n    if (ok) { wikiUsed = pk.title; for (const para of text.split(/\\n+/)) { const t = para.replace(/\\s+/g, ' ').trim(); if (t.length >= 25) corpus.push({ domain: 'wikipedia.org', text: t.slice(0, 900) }); if (corpus.length > 260) break; } }\n  }\n} catch (e) { /* no Wikipedia data */ }\nconst prompt = 'You collect car facts from search snippets.\\nVehicle: ' + prep.vehicle + '\\n\\nSnippets:\\n' + snippets.map((s) => '[' + s.n + '] (' + s.domain + ') ' + s.text).join('\\n') +\n  '\\n\\nReturn JSON: {\"facts\":[{\"text\":\"<short fact, max 6 words, e.g. 1.6L petrol engine>\",\"sources\":[<snippet numbers that state it>]}]}\\n' +\n  'Rules: only facts that are written in the snippets and are about THIS vehicle (same year, make, model, variant). Engine, power, transmission, drive, fuel economy, seats, safety only if stated. List EVERY snippet number that states the fact. At most 8 facts. No prices, no marketing words.';\nreturn { json: { snippets, corpus, pictures, prompt, specsError, wikiError, imagesError, wikiUsed, wikiPageError } };\n"
+        "jsCode": "// Car video, step 2: sort what the searches returned into text snippets (for facts) and picture candidates.\nconst prep = $('Car Prepare').first().json;\nconst domain = (u) => { try { return new URL(u).hostname.replace(/^www\\./, ''); } catch (e) { return ''; } };\nconst strip = (h) => String(h == null ? '' : h).replace(/<[^>]*>/g, ' ').replace(/&amp;/g, '&').replace(/\\s+/g, ' ').trim();\nconst mainWord = (prep.model.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 2).sort((a, b) => b.length - a.length)[0]) || prep.model.toLowerCase();\nconst makeWord = prep.make.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)[0] || '';\nconst relevant = (s) => { const l = s.toLowerCase(); return l.includes(mainWord) && (!makeWord || l.includes(makeWord)); };\n\nconst snippets = []; const seen = new Set(); let specsError = '';\nconst yearOk = (txt) => { const ys = (txt.match(/\\b(?:19[89]\\d|20[0-3]\\d)\\b/g) || []).map(Number); const y = Number(prep.year); return !ys.length || !y || ys.some((v) => Math.abs(v - y) <= 1); }; // a snippet that only talks about other years is about another generation\nfor (const n of ['Web Specs 1', 'Web Specs 2', 'Web Specs 3']) {\n  let j = {}; try { j = $(n).first().json || {}; } catch (e) { continue; } // not run when Gemini already found the details\n  if (j.error) { specsError = (j.error && j.error.message) || 'search failed'; continue; }\n  for (const x of (Array.isArray(j.results) ? j.results : [])) {\n    const url = String(x.url || ''); const text = strip((x.title || '') + '. ' + (x.content || ''));\n    if (!url || seen.has(url) || !relevant(text) || !yearOk(text)) continue;\n    seen.add(url); snippets.push({ n: snippets.length + 1, domain: domain(url), text: text.slice(0, 420) });\n    if (snippets.length >= 14) break;\n  }\n}\n\nconst pictures = []; const seenImg = new Set(); const seenName = new Set(); let wikiError = '';\nconst nameKey = (u) => { try { return decodeURIComponent(new URL(u).pathname.split('/').pop() || '').toLowerCase().replace(/\\.\\w+$/, '').replace(/[-_]?\\d{2,4}x\\d{2,4}/, '').replace(/[^a-z0-9]/g, ''); } catch (e) { return ''; } };\nconst variantWords = prep.variant.toLowerCase().split(/[^a-z0-9.]+/).filter((w) => w.length >= 3 && !/^\\d+$/.test(w)).slice(0, 3);\nconst score = (text, w, h, free) => {\n  const l = text.toLowerCase(); let sc = 0;\n  if (prep.year && l.includes(prep.year)) sc += 3;\n  const ys = (l.match(/\\b(?:19[89]\\d|20[0-3]\\d)\\b/g) || []).map(Number); if (prep.year && ys.length && ys.every((v) => Math.abs(v - Number(prep.year)) >= 2)) sc -= 3;\n  sc += Math.min(3, variantWords.filter((v) => l.includes(v)).length);\n  if (w) { sc += w >= 1600 ? 3 : w >= 1200 ? 2 : w >= 800 ? 1 : w < 500 ? -3 : 0; if (h && w > h * 1.15) sc += 1; if (h && w < h) sc -= 1; }\n  if (/\\b(logos?|icons?|vector|clipart|toys?|diecast|lego|sketch|drawing|stickers?|wallpapers?|rims?|wheel covers?|tyres?|tires?|seat covers?|accessor\\w*|keychains?|mats?)\\b/.test(l)) sc -= 4;\n  if (free) sc += 1;\n  return sc;\n};\nconst angleOf = (text) => (/interior|dashboard|cockpit|cabin|steering|infotainment|console|seats\\b|rear seat|trunk|boot space/i.test(text) ? 'interior' : 'exterior');\nconst wj = $('Wiki Images').first().json || {};\nif (wj.error) wikiError = (wj.error && wj.error.message) || 'failed';\nconst pages = wj.query && wj.query.pages ? Object.values(wj.query.pages) : [];\nfor (const p of pages) {\n  const ii = p.imageinfo && p.imageinfo[0]; if (!ii || !/^image\\/(jpeg|png)$/.test(ii.mime || '') || (ii.width || 0) < 900) continue;\n  const title = String(p.title || '').replace(/^File:/, '').replace(/\\.\\w+$/, '').replace(/[_]+/g, ' ');\n  const desc = strip(ii.extmetadata && ii.extmetadata.ImageDescription && ii.extmetadata.ImageDescription.value);\n  if (!relevant(title + ' ' + desc)) continue;\n  if (seenImg.has(ii.url)) continue; seenImg.add(ii.url);\n  const em = ii.extmetadata || {};\n  pictures.push({ id: 'w' + (pictures.length + 1), title: title.slice(0, 90), thumbUrl: ii.thumburl || ii.url, fullUrl: ii.url, source: 'Wikimedia Commons', pageUrl: ii.descriptionurl || '', license: strip(em.LicenseShortName && em.LicenseShortName.value).slice(0, 40), author: strip(em.Artist && em.Artist.value).slice(0, 60), rights: 'free', angle: angleOf(title + ' ' + desc), score: score(title + ' ' + desc, ii.width, ii.height, true), width: ii.width || 0 });\n  if (pictures.length >= 8) break;\n}\n// Free pictures from Openverse (Creative Commons) and the main picture of the pages Gemini used (other websites: \"Check rights\")\nlet ovError = ''; let ov = {}; try { ov = $('Openverse Images').first().json || {}; } catch (e) { ov = {}; }\nif (ov.error) ovError = (ov.error && ov.error.message) || 'failed';\nlet ovCount = 0;\nfor (const x of (Array.isArray(ov.results) ? ov.results : [])) {\n  const src = String(x.url || ''); if (!/^https:\\/\\//i.test(src) || seenImg.has(src) || /\\.(svg|gif)(\\?|$)/i.test(src)) continue;\n  const title = strip(x.title); const tags = (Array.isArray(x.tags) ? x.tags : []).map((t) => (t && t.name) || '').join(' ');\n  if (!relevant(title + ' ' + tags)) continue;\n  const w = Number(x.width) || 0, h = Number(x.height) || 0; if (w && w < 900) continue;\n  seenImg.add(src); const k = nameKey(src); if (k) seenName.add(k);\n  pictures.push({ id: 'o' + (++ovCount), title: title.slice(0, 90), thumbUrl: String(x.thumbnail || src), fullUrl: src, source: 'Openverse' + (x.source ? ' (' + String(x.source).slice(0, 20) + ')' : ''), pageUrl: String(x.foreign_landing_url || ''), license: (String(x.license || '').toUpperCase() + ' ' + String(x.license_version || '')).trim().slice(0, 40), author: strip(x.creator).slice(0, 60), rights: 'free', angle: angleOf(title + ' ' + tags), score: score(title + ' ' + tags, w, h, true), width: w });\n  if (ovCount >= 8) break;\n}\nlet pgCount = 0;\ntry {\n  const pg = $('Page Images').first().json || {};\n  for (const x of (Array.isArray(pg.pageImages) ? pg.pageImages : [])) {\n    const src = String(x.url || ''); if (!/^https:\\/\\//i.test(src) || seenImg.has(src)) continue;\n    const title = strip(x.title); if (!relevant(title + ' ' + x.site)) continue;\n    seenImg.add(src); const k = nameKey(src); if (k) seenName.add(k);\n    pictures.push({ id: 'g' + (++pgCount), title: title.slice(0, 90), thumbUrl: src, fullUrl: src, source: String(x.site || domain(x.page) || 'web').slice(0, 60), pageUrl: String(x.page || ''), license: '', author: '', rights: 'check', angle: angleOf(title), score: score(title + ' ' + x.site, 0, 0, false) + 3, width: 0 });\n  }\n} catch (e) { /* no page pictures */ }\nlet webCount = 0; let imagesError = '';\nfor (const n of ['Web Images', 'Web Images 2']) {\n  let ij = {}; try { ij = $(n).first().json || {}; } catch (e) { continue; }\n  if (ij.error) { imagesError = (ij.error && ij.error.message) || 'failed'; continue; }\n  for (const x of (Array.isArray(ij.results) ? ij.results : [])) {\n    const src = String(x.img_src || ''); if (!/^https:\\/\\//i.test(src) || seenImg.has(src)) continue;\n    const title = strip(x.title); if (!relevant(title + ' ' + (x.url || ''))) continue;\n    const k = nameKey(src); if (k && k.length > 6 && seenName.has(k)) continue;\n    const rm = /(\\d{3,5})\\s*[x\\u00d7]\\s*(\\d{3,5})/.exec(String(x.resolution || '')); const w = rm ? Number(rm[1]) : 0; const h = rm ? Number(rm[2]) : 0;\n    seenImg.add(src); if (k) seenName.add(k);\n    pictures.push({ id: 'i' + (++webCount), title: title.slice(0, 90), thumbUrl: String(x.thumbnail_src || src), fullUrl: src, source: domain(x.url || src), pageUrl: String(x.url || ''), license: '', author: '', rights: 'check', angle: n === 'Web Images 2' && angleOf(title + ' ' + src) !== 'interior' ? 'interior' : angleOf(title + ' ' + src), score: score(title + ' ' + (x.url || '') + ' ' + src, w, h, false), width: w });\n    if (webCount >= 16) break;\n  }\n}\n// best first, but a mix: the best exterior pictures, then the best interior ones, then the rest\npictures.sort((a, b) => b.score - a.score);\nconst ext = pictures.filter((p) => p.angle !== 'interior'), inn = pictures.filter((p) => p.angle === 'interior');\nconst ordered = [...ext.slice(0, 4), ...inn.slice(0, 2), ...ext.slice(4), ...inn.slice(2)].slice(0, 14).filter((p) => p.score > -4 || ext.length + inn.length <= 3);\npictures.length = 0; ordered.forEach((p, i) => { p.rank = i + 1; pictures.push(p); });\n// Wikipedia article text (only when it is about this model and this year), cut into paragraphs\nif (prep.details) { snippets.unshift({ n: 0, domain: 'your details', text: prep.details.replace(/\\n+/g, '. ').slice(0, 900) }); snippets.forEach((x, i) => { x.n = i + 1; }); }\nconst corpus = snippets.map((x) => ({ domain: x.domain, text: x.text }));\nif (prep.details) for (const l of prep.details.split('\\n')) corpus.push({ domain: 'your details', text: l });\nlet wikiUsed = ''; let wikiPageError = '';\ntry {\n  const pk = $('Wiki Pick').first().json || {}; const wp = $('Wiki Page').first().json || {};\n  if (wp.error) wikiPageError = (wp.error && wp.error.message) || 'failed';\n  const pg = wp.query && wp.query.pages ? Object.values(wp.query.pages)[0] : null;\n  const text = pg && typeof pg.extract === 'string' && pk.title ? pg.extract : '';\n  if (text) {\n    const head = text.slice(0, 8000); let ok = prep.year && head.includes(prep.year);\n    const rg = head.match(/(\\d{4})\\s*[\\u2013\\-]\\s*(present|\\d{4})/); if (!ok && rg && prep.year) ok = Number(rg[1]) <= Number(prep.year) && (rg[2] === 'present' || Number(rg[2]) >= Number(prep.year));\n    if (ok) { wikiUsed = pk.title; for (const para of text.split(/\\n+/)) { const t = para.replace(/\\s+/g, ' ').trim(); if (t.length >= 25) corpus.push({ domain: 'wikipedia.org', text: t.slice(0, 900) }); if (corpus.length > 260) break; } }\n  }\n} catch (e) { /* no Wikipedia data */ }\nconst prompt = 'You collect car facts from search snippets.\\nVehicle: ' + prep.vehicle + '\\n\\nSnippets:\\n' + snippets.map((s) => '[' + s.n + '] (' + s.domain + ') ' + s.text).join('\\n') +\n  '\\n\\nReturn JSON: {\"facts\":[{\"text\":\"<short fact, max 6 words, e.g. 1.6L petrol engine>\",\"sources\":[<snippet numbers that state it>]}]}\\n' +\n  'Rules: only facts that are written in the snippets and are about THIS vehicle (same year, make, model, variant). Engine, power, transmission, drive, fuel economy, seats, safety only if stated. List EVERY snippet number that states the fact. At most 8 facts. No prices, no marketing words.';\nreturn { json: { snippets, corpus, pictures, prompt, ovError, specsError, wikiError, imagesError, wikiUsed, wikiPageError } };\n"
       }
     },
     {
@@ -1202,7 +1202,7 @@
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify({ model: $('Car Prepare').first().json.ollamaModel, prompt: $('Car Snippets').first().json.prompt, stream: false, format: 'json', options: { temperature: 0.4 } }) }}",
         "options": {
-          "timeout": 180000
+          "timeout": 90000
         }
       }
     },
@@ -1218,7 +1218,7 @@
       "parameters": {
         "mode": "runOnceForEachItem",
         "language": "javaScript",
-        "jsCode": "// Car video, step 3: keep only facts that really appear in the snippets they cite. A fact seen on 2 different sites is \"confirmed\".\nconst sn = $('Car Snippets').first().json;\nconst prep = $('Car Prepare').first().json;\nconst ai = $input.item.json || {};\nconst clean = (v, n) => String(v == null ? '' : v).replace(/https?:\\/\\/\\S+|www\\.\\S+/gi, ' ').replace(/[\\w.+-]+@[\\w-]+\\.[\\w.-]+/g, ' ').replace(/\\+?\\d[\\d\\s().-]{7,}\\d/g, ' ').replace(/#[\\p{L}\\p{N}_]+/gu, ' ').replace(/\\s+/g, ' ').trim().slice(0, n);\nlet data = null;\ntry { let t = String(ai.response || '').trim().replace(/^```(?:json)?/i, '').replace(/```$/, '').trim(); const a = t.indexOf('{'), b = t.lastIndexOf('}'); if (a >= 0 && b > a) data = JSON.parse(t.slice(a, b + 1)); } catch (e) { data = null; }\nconst norm = (s) => s.toLowerCase().replace(/,/g, '');\n\n// ---- facts read directly from the text with fixed patterns (no AI): they cannot be invented\nconst NUMW = { five: 5, seven: 7, six: 6, four: 4, three: 3, two: 2, eight: 8 };\nconst RULES = [\n  { key: 'engine', re: /\\b(\\d\\.\\d)\\s?-?\\s?(?:l|litre|liter)\\b(?!\\s?\\/)/gi, val: (m) => (Number(m[1]) >= 0.6 && Number(m[1]) <= 8.5 ? m[1] : ''), label: (v, w) => { const d = (/\\b(twin-turbo|turbocharged|turbo|plug-in hybrid|hybrid|diesel|supercharged)\\b/i.exec(w) || [])[1]; const c = /\\bV(6|8|10|12)\\b/.exec(w); return v + 'L' + (d ? ' ' + d.toLowerCase().replace('turbocharged', 'turbo') : '') + (c ? ' V' + c[1] : '') + ' engine'; } },\n  { key: 'power', re: /\\b(\\d{2,4})\\s?(?:hp|bhp|ps|horsepower)\\b/gi, val: (m) => (Number(m[1]) >= 40 && Number(m[1]) <= 1500 ? m[1] : ''), label: (v) => v + ' hp' },\n  { key: 'kw', re: /\\b(\\d{2,4})\\s?kw\\b/gi, val: (m) => (Number(m[1]) >= 30 && Number(m[1]) <= 1100 ? m[1] : ''), label: (v) => v + ' kW' },\n  { key: 'torque', re: /\\b(\\d{2,4})\\s?n[\\u00b7\\u22c5.]?m\\b/gi, val: (m) => (Number(m[1]) >= 50 && Number(m[1]) <= 2500 ? m[1] : ''), label: (v) => v + ' Nm torque' },\n  { key: 'gearbox', re: /\\b(\\d{1,2})[- ]speed\\s+(automatic|manual|dual-clutch|dct|cvt)\\b/gi, val: (m) => (Number(m[1]) >= 4 && Number(m[1]) <= 11 ? m[1] + '-speed ' + m[2].toLowerCase().replace('dct', 'dual-clutch') : ''), label: (v) => v },\n  { key: 'gearbox', re: /\\b(e-?cvt|cvt)\\b/gi, val: (m) => (/^e/i.test(m[1]) ? 'e-CVT' : 'CVT automatic'), label: (v) => v },\n  { key: 'drive', re: /\\b(all-wheel[- ]drive|awd|four-wheel[- ]drive|4wd|front-wheel[- ]drive|fwd|rear-wheel[- ]drive|rwd)\\b/gi, val: (m) => { const t = m[1].toLowerCase(); return /all|awd/.test(t) ? 'All-wheel drive' : /four|4wd/.test(t) ? 'Four-wheel drive' : /front|fwd/.test(t) ? 'Front-wheel drive' : 'Rear-wheel drive'; }, label: (v) => v },\n  { key: 'accel', re: /\\b0\\s?[-\\u2013]\\s?100\\s?(?:km\\/h|kph)[^.\\d]{0,25}?(\\d{1,2}(?:\\.\\d)?)\\s?(?:s|sec|seconds)\\b/gi, val: (m) => (Number(m[1]) >= 2 && Number(m[1]) <= 20 ? m[1] : ''), label: (v) => '0-100 km/h in ' + v + ' s' },\n  { key: 'range', re: /\\b(\\d{3,4})\\s?km\\s+(?:of\\s+)?(?:wltp\\s+)?range\\b/gi, val: (m) => (Number(m[1]) >= 100 && Number(m[1]) <= 1500 ? m[1] : ''), label: (v) => 'Up to ' + v + ' km range' },\n  { key: 'range', re: /\\brange\\b[^.\\d]{0,30}?(\\d{3,4})\\s?km\\b/gi, val: (m) => (Number(m[1]) >= 100 && Number(m[1]) <= 1500 ? m[1] : ''), label: (v) => 'Up to ' + v + ' km range' },\n  { key: 'battery', re: /\\b(\\d{2,3}(?:\\.\\d)?)\\s?kwh\\b/gi, val: (m) => (Number(m[1]) >= 5 && Number(m[1]) <= 250 ? m[1] : ''), label: (v) => v + ' kWh battery' },\n  { key: 'economy', re: /\\b(\\d{1,2}\\.\\d)\\s?l\\/100\\s?km\\b/gi, val: (m) => (Number(m[1]) >= 1.5 && Number(m[1]) <= 20 ? m[1] : ''), label: (v) => v + ' L/100 km' },\n  { key: 'seats', re: /\\b(five|six|seven|eight|[2-9])[- ]seat(?:s|er)?\\b/gi, val: (m) => String(NUMW[m[1].toLowerCase()] || m[1]), label: (v) => v + '-seat layout' },\n  { key: 'screen', re: /\\b(\\d{1,2}(?:\\.\\d{1,2})?)[- ]inch\\s+(?:touchscreen|infotainment|multimedia|display|screen)/gi, val: (m) => (Number(m[1]) >= 6 && Number(m[1]) <= 20 ? m[1] : ''), label: (v) => v + '-inch touchscreen' },\n];\nconst FEATURES = [[/panoramic (?:sun|moon)?roof|panoramic glass roof/i, 'Panoramic sunroof'], [/adaptive cruise/i, 'Adaptive cruise control'], [/wireless (?:apple )?carplay/i, 'Wireless CarPlay'], [/wireless (?:phone )?charg/i, 'Wireless phone charging'], [/(?:360|surround)[- ](?:degree )?(?:view )?camera|surround[- ]view/i, '360-degree camera'], [/head-?up display/i, 'Head-up display'], [/ventilated (?:front )?seats/i, 'Ventilated seats'], [/heated (?:front )?seats/i, 'Heated seats'], [/blind[- ]spot/i, 'Blind-spot monitoring'], [/lane[- ](?:keep|keeping|departure|centering|tracing)/i, 'Lane assist']];\nconst ORDER = ['engine', 'power', 'kw', 'torque', 'gearbox', 'drive', 'accel', 'range', 'battery', 'economy', 'seats', 'screen'];\nfunction extract(corpus) {\n  const seenKeys = new Map(); // key -> value -> {domains:Set,label}\n  const put = (key, value, domain, label) => { if (!value) return; const m = seenKeys.get(key) || new Map(); const e = m.get(value) || { domains: new Set(), label }; e.domains.add(domain); m.set(value, e); seenKeys.set(key, m); };\n  for (const c of corpus) {\n    const text = String(c.text || '');\n    for (const r of RULES) { r.re.lastIndex = 0; let m; while ((m = r.re.exec(text))) { const v = r.val(m); if (v) put(r.key, v, c.domain, r.label(v, text.slice(Math.max(0, m.index - 60), m.index + m[0].length + 60))); if (m.index === r.re.lastIndex) r.re.lastIndex++; } }\n    for (const [re, label] of FEATURES) if (re.test(text)) put('feat:' + label, label, c.domain, label);\n  }\n  const out = [];\n  const pick = (key) => { const m = seenKeys.get(key); if (!m) return null; const best = [...m.entries()].sort((a, b) => b[1].domains.size - a[1].domains.size)[0]; const tie = [...m.values()].filter((x) => x.domains.size === best[1].domains.size).length > 1;\n    return { text: best[1].label, confirmed: best[1].domains.size >= 2 && !tie, sources: [...best[1].domains] }; };\n  for (const k of ORDER) { if (k === 'kw' && seenKeys.has('power')) continue; const f = pick(k); if (f) out.push({ ...f, key: k }); }\n  const feats = [...seenKeys.keys()].filter((k) => k.startsWith('feat:')).map(pick).filter(Boolean).sort((a, b) => Number(b.confirmed) - Number(a.confirmed)).slice(0, 3);\n  return out.concat(feats);\n}\n// lines the person typed about the vehicle: short lines are taken as they are (they are the person's own words)\nconst userFacts = [];\nfor (const line of String(prep.details || '').split('\\n')) {\n  for (const part of line.split(/[\\u2022\\u00b7\\u2714\\u2705\\u26a1\\u27a4\\u25ba\\u25aa\\u25cf*|;]|\\s[-\\u2013]\\s/)) {\n    const t = clean(part.replace(/^[\\s\\p{Extended_Pictographic}\\p{P}]+/u, ''), 60);\n    if (t.length >= 3 && t.length <= 60 && /\\p{L}{3}/u.test(t) && !/^[\\d\\s.,]+$/.test(t) && !prep.blockWords.some((w) => t.toLowerCase().includes(w)) && !userFacts.some((f) => f.text.toLowerCase() === t.toLowerCase())) userFacts.push({ text: t, confirmed: true, sources: ['your details'] });\n  }\n}\nconst userKeys = new Set(); for (const f of userFacts) for (const r of RULES) { r.re.lastIndex = 0; if (r.re.test(f.text)) userKeys.add(r.key); r.re.lastIndex = 0; }\nif (userKeys.has('power')) userKeys.add('kw');\nconst fromText = extract(Array.isArray(sn.corpus) ? sn.corpus : []).filter((f) => !prep.blockWords.some((w) => f.text.toLowerCase().includes(w)) && !userKeys.has(f.key));\nconst facts = []; const seen = new Set();\nfor (const f of userFacts.slice(0, 8)) { facts.push(f); seen.add(f.text.toLowerCase()); }\nconst haveKeys = new Set([...fromText.map((f) => f.key), ...userKeys]); if (haveKeys.has('power')) haveKeys.add('kw');\nconst sameKind = (t) => RULES.some((r) => { r.re.lastIndex = 0; const hit = r.re.test(t); r.re.lastIndex = 0; return hit && haveKeys.has(r.key); });\nfor (const f of fromText) { facts.push({ text: f.text, confirmed: f.confirmed, sources: f.sources }); seen.add(f.text.toLowerCase()); }\nconst haveNums = () => new Set(facts.map((f) => f.text).join(' ').match(/\\d+(?:[.,]\\d+)?/g) || []);\nfor (const f of (data && Array.isArray(data.facts) ? data.facts : [])) {\n  const raw = String((f && f.text) || '').replace(/\\s+/g, ' ').trim();\n  const text = clean(raw, 50); if (text.length < 3 || text !== raw.slice(0, 50) || seen.has(text.toLowerCase())) continue;\n  if (sameKind(text)) continue; // the pattern reader already found this kind of detail\n  { const tn = text.match(/\\d+(?:[.,]\\d+)?/g) || []; if (tn.length && tn.every((x) => haveNums().has(x))) continue; } // same number is already listed // text with contact details in it is thrown away\n  if (prep.blockWords.some((w) => text.toLowerCase().includes(w))) continue;\n  const cited = [...new Set((Array.isArray(f.sources) ? f.sources : []).map(Number).filter((n) => Number.isInteger(n) && n >= 1 && n <= sn.snippets.length))].map((n) => sn.snippets[n - 1]);\n  if (!cited.length) continue;\n  const hay = cited.map((c) => norm(c.text)).join(' ');\n  const nums = text.match(/\\d+(?:[.,]\\d+)?/g) || [];\n  const words = text.toLowerCase().split(/[^a-z]+/).filter((w) => w.length >= 4);\n  const ok = nums.length ? nums.every((x) => hay.includes(norm(x))) : words.some((w) => hay.includes(w));\n  if (!ok) continue; // not written in the cited text: the AI made it up\n  const domains = [...new Set(cited.map((c) => c.domain).filter(Boolean))];\n  seen.add(text.toLowerCase());\n  facts.push({ text, confirmed: domains.length >= 2, sources: domains });\n}\nfacts.sort((a, b) => Number(b.confirmed) - Number(a.confirmed)); // stable: the person's own lines stay first\nconst fromAi = facts.length - fromText.length;\nreturn { json: { facts: facts.slice(0, userFacts.length ? 10 : 8).map((f, i) => ({ id: 'f' + (i + 1), ...f })), pictures: sn.pictures, snippetCount: sn.snippets.length, wikiUsed: sn.wikiUsed, wikiPageError: sn.wikiPageError, corpusCount: (sn.corpus || []).length, specsError: sn.specsError, wikiError: sn.wikiError, imagesError: sn.imagesError } };\n"
+        "jsCode": "// Car video, step 3: keep only facts that really appear in the snippets they cite. A fact seen on 2 different sites is \"confirmed\".\nconst sn = $('Car Snippets').first().json;\nconst prep = $('Car Prepare').first().json;\nconst ai = $input.item.json || {};\nconst clean = (v, n) => String(v == null ? '' : v).replace(/https?:\\/\\/\\S+|www\\.\\S+/gi, ' ').replace(/[\\w.+-]+@[\\w-]+\\.[\\w.-]+/g, ' ').replace(/\\+?\\d[\\d\\s().-]{7,}\\d/g, ' ').replace(/#[\\p{L}\\p{N}_]+/gu, ' ').replace(/\\s+/g, ' ').trim().slice(0, n);\nlet data = null;\ntry { let t = String(ai.response || '').trim().replace(/^```(?:json)?/i, '').replace(/```$/, '').trim(); const a = t.indexOf('{'), b = t.lastIndexOf('}'); if (a >= 0 && b > a) data = JSON.parse(t.slice(a, b + 1)); } catch (e) { data = null; }\nconst norm = (s) => s.toLowerCase().replace(/,/g, '');\n\n// ---- facts read directly from the text with fixed patterns (no AI): they cannot be invented\nconst NUMW = { five: 5, seven: 7, six: 6, four: 4, three: 3, two: 2, eight: 8 };\nconst RULES = [\n  { key: 'engine', re: /\\b(\\d\\.\\d)\\s?-?\\s?(?:l|litre|liter)\\b(?!\\s?\\/)/gi, val: (m) => (Number(m[1]) >= 0.6 && Number(m[1]) <= 8.5 ? m[1] : ''), label: (v, w) => { const d = (/\\b(twin-turbo|turbocharged|turbo|plug-in hybrid|hybrid|diesel|supercharged)\\b/i.exec(w) || [])[1]; const c = /\\bV(6|8|10|12)\\b/.exec(w); return v + 'L' + (d ? ' ' + d.toLowerCase().replace('turbocharged', 'turbo') : '') + (c ? ' V' + c[1] : '') + ' engine'; } },\n  { key: 'power', re: /\\b(\\d{2,4})\\s?(?:hp|bhp|ps|horsepower)\\b/gi, val: (m) => (Number(m[1]) >= 40 && Number(m[1]) <= 1500 ? m[1] : ''), label: (v) => v + ' hp' },\n  { key: 'kw', re: /\\b(\\d{2,4})\\s?kw\\b/gi, val: (m) => (Number(m[1]) >= 30 && Number(m[1]) <= 1100 ? m[1] : ''), label: (v) => v + ' kW' },\n  { key: 'torque', re: /\\b(\\d{2,4})\\s?n[\\u00b7\\u22c5.]?m\\b/gi, val: (m) => (Number(m[1]) >= 50 && Number(m[1]) <= 2500 ? m[1] : ''), label: (v) => v + ' Nm torque' },\n  { key: 'gearbox', re: /\\b(\\d{1,2})[- ]speed\\s+(automatic|manual|dual-clutch|dct|cvt)\\b/gi, val: (m) => (Number(m[1]) >= 4 && Number(m[1]) <= 11 ? m[1] + '-speed ' + m[2].toLowerCase().replace('dct', 'dual-clutch') : ''), label: (v) => v },\n  { key: 'gearbox', re: /\\b(e-?cvt|cvt)\\b/gi, val: (m) => (/^e/i.test(m[1]) ? 'e-CVT' : 'CVT automatic'), label: (v) => v },\n  { key: 'drive', re: /\\b(all-wheel[- ]drive|awd|four-wheel[- ]drive|4wd|front-wheel[- ]drive|fwd|rear-wheel[- ]drive|rwd)\\b/gi, val: (m) => { const t = m[1].toLowerCase(); return /all|awd/.test(t) ? 'All-wheel drive' : /four|4wd/.test(t) ? 'Four-wheel drive' : /front|fwd/.test(t) ? 'Front-wheel drive' : 'Rear-wheel drive'; }, label: (v) => v },\n  { key: 'accel', re: /\\b0\\s?[-\\u2013]\\s?100\\s?(?:km\\/h|kph)[^.\\d]{0,25}?(\\d{1,2}(?:\\.\\d)?)\\s?(?:s|sec|seconds)\\b/gi, val: (m) => (Number(m[1]) >= 2 && Number(m[1]) <= 20 ? m[1] : ''), label: (v) => '0-100 km/h in ' + v + ' s' },\n  { key: 'range', re: /\\b(\\d{3,4})\\s?km\\s+(?:of\\s+)?(?:wltp\\s+)?range\\b/gi, val: (m) => (Number(m[1]) >= 100 && Number(m[1]) <= 1500 ? m[1] : ''), label: (v) => 'Up to ' + v + ' km range' },\n  { key: 'range', re: /\\brange\\b[^.\\d]{0,30}?(\\d{3,4})\\s?km\\b/gi, val: (m) => (Number(m[1]) >= 100 && Number(m[1]) <= 1500 ? m[1] : ''), label: (v) => 'Up to ' + v + ' km range' },\n  { key: 'battery', re: /\\b(\\d{2,3}(?:\\.\\d)?)\\s?kwh\\b/gi, val: (m) => (Number(m[1]) >= 5 && Number(m[1]) <= 250 ? m[1] : ''), label: (v) => v + ' kWh battery' },\n  { key: 'economy', re: /\\b(\\d{1,2}\\.\\d)\\s?l\\/100\\s?km\\b/gi, val: (m) => (Number(m[1]) >= 1.5 && Number(m[1]) <= 20 ? m[1] : ''), label: (v) => v + ' L/100 km' },\n  { key: 'seats', re: /\\b(five|six|seven|eight|[2-9])[- ]seat(?:s|er)?\\b/gi, val: (m) => String(NUMW[m[1].toLowerCase()] || m[1]), label: (v) => v + '-seat layout' },\n  { key: 'screen', re: /\\b(\\d{1,2}(?:\\.\\d{1,2})?)[- ]inch\\s+(?:touchscreen|infotainment|multimedia|display|screen)/gi, val: (m) => (Number(m[1]) >= 6 && Number(m[1]) <= 20 ? m[1] : ''), label: (v) => v + '-inch touchscreen' },\n];\nconst FEATURES = [[/panoramic (?:sun|moon)?roof|panoramic glass roof/i, 'Panoramic sunroof'], [/adaptive cruise/i, 'Adaptive cruise control'], [/wireless (?:apple )?carplay/i, 'Wireless CarPlay'], [/wireless (?:phone )?charg/i, 'Wireless phone charging'], [/(?:360|surround)[- ](?:degree )?(?:view )?camera|surround[- ]view/i, '360-degree camera'], [/head-?up display/i, 'Head-up display'], [/ventilated (?:front )?seats/i, 'Ventilated seats'], [/heated (?:front )?seats/i, 'Heated seats'], [/blind[- ]spot/i, 'Blind-spot monitoring'], [/lane[- ](?:keep|keeping|departure|centering|tracing)/i, 'Lane assist']];\nconst ORDER = ['engine', 'power', 'kw', 'torque', 'gearbox', 'drive', 'accel', 'range', 'battery', 'economy', 'seats', 'screen'];\nfunction extract(corpus) {\n  const seenKeys = new Map(); // key -> value -> {domains:Set,label}\n  const put = (key, value, domain, label) => { if (!value) return; const m = seenKeys.get(key) || new Map(); const e = m.get(value) || { domains: new Set(), label }; e.domains.add(domain); m.set(value, e); seenKeys.set(key, m); };\n  for (const c of corpus) {\n    const text = String(c.text || '');\n    for (const r of RULES) { r.re.lastIndex = 0; let m; while ((m = r.re.exec(text))) { const v = r.val(m); if (v) put(r.key, v, c.domain, r.label(v, text.slice(Math.max(0, m.index - 60), m.index + m[0].length + 60))); if (m.index === r.re.lastIndex) r.re.lastIndex++; } }\n    for (const [re, label] of FEATURES) if (re.test(text)) put('feat:' + label, label, c.domain, label);\n  }\n  const out = [];\n  const pick = (key) => { const m = seenKeys.get(key); if (!m) return null; const best = [...m.entries()].sort((a, b) => b[1].domains.size - a[1].domains.size)[0]; const tie = [...m.values()].filter((x) => x.domains.size === best[1].domains.size).length > 1;\n    return { text: best[1].label, confirmed: best[1].domains.size >= 2 && !tie, sources: [...best[1].domains] }; };\n  for (const k of ORDER) { if (k === 'kw' && seenKeys.has('power')) continue; const f = pick(k); if (f) out.push({ ...f, key: k }); }\n  const feats = [...seenKeys.keys()].filter((k) => k.startsWith('feat:')).map(pick).filter(Boolean).sort((a, b) => Number(b.confirmed) - Number(a.confirmed)).slice(0, 3);\n  return out.concat(feats);\n}\n// lines the person typed about the vehicle: short lines are taken as they are (they are the person's own words)\nconst userFacts = [];\nfor (const line of String(prep.details || '').split('\\n')) {\n  for (const part of line.split(/[\\u2022\\u00b7\\u2714\\u2705\\u26a1\\u27a4\\u25ba\\u25aa\\u25cf*|;]|\\s[-\\u2013]\\s/)) {\n    const t = clean(part.replace(/^[\\s\\p{Extended_Pictographic}\\p{P}]+/u, ''), 60);\n    if (t.length >= 3 && t.length <= 60 && /\\p{L}{3}/u.test(t) && !/^[\\d\\s.,]+$/.test(t) && !prep.blockWords.some((w) => t.toLowerCase().includes(w)) && !userFacts.some((f) => f.text.toLowerCase() === t.toLowerCase())) userFacts.push({ text: t, confirmed: true, sources: ['your details'] });\n  }\n}\nconst userKeys = new Set(); for (const f of userFacts) for (const r of RULES) { r.re.lastIndex = 0; if (r.re.test(f.text)) userKeys.add(r.key); r.re.lastIndex = 0; }\nif (userKeys.has('power')) userKeys.add('kw');\nconst fromText = extract(Array.isArray(sn.corpus) ? sn.corpus : []).filter((f) => !prep.blockWords.some((w) => f.text.toLowerCase().includes(w)) && !userKeys.has(f.key));\nconst facts = []; const seen = new Set();\nfor (const f of userFacts.slice(0, 8)) { facts.push(f); seen.add(f.text.toLowerCase()); }\nconst haveKeys = new Set([...fromText.map((f) => f.key), ...userKeys]); if (haveKeys.has('power')) haveKeys.add('kw');\nconst sameKind = (t) => RULES.some((r) => { r.re.lastIndex = 0; const hit = r.re.test(t); r.re.lastIndex = 0; return hit && haveKeys.has(r.key); });\nfor (const f of fromText) { facts.push({ text: f.text, confirmed: f.confirmed, sources: f.sources }); seen.add(f.text.toLowerCase()); }\nconst haveNums = () => new Set(facts.map((f) => f.text).join(' ').match(/\\d+(?:[.,]\\d+)?/g) || []);\n// facts found by Gemini with Google Search (the exact vehicle); a kind of detail that the pattern reader already found is not repeated\nlet gx = {}; try { gx = $('Gemini Car Read').first().json || {}; } catch (e) { gx = {}; }\nfor (const f of (Array.isArray(gx.facts) ? gx.facts : [])) {\n  const text = clean(f && f.text, 60); if (text.length < 3 || seen.has(text.toLowerCase())) continue;\n  if (prep.blockWords.some((w) => text.toLowerCase().includes(w)) || sameKind(text)) continue;\n  { const tn = text.match(/\\d+(?:[.,]\\d+)?/g) || []; if (tn.length && tn.every((x) => haveNums().has(x))) continue; }\n  seen.add(text.toLowerCase()); facts.push({ text, confirmed: !!f.confirmed, sources: Array.isArray(f.sources) && f.sources.length ? f.sources.slice(0, 3).map((x) => clean(x, 60)) : ['Google (Gemini)'] });\n}\nfor (const f of (data && Array.isArray(data.facts) ? data.facts : [])) {\n  const raw = String((f && f.text) || '').replace(/\\s+/g, ' ').trim();\n  const text = clean(raw, 50); if (text.length < 3 || text !== raw.slice(0, 50) || seen.has(text.toLowerCase())) continue;\n  if (sameKind(text)) continue; // the pattern reader already found this kind of detail\n  { const tn = text.match(/\\d+(?:[.,]\\d+)?/g) || []; if (tn.length && tn.every((x) => haveNums().has(x))) continue; } // same number is already listed // text with contact details in it is thrown away\n  if (prep.blockWords.some((w) => text.toLowerCase().includes(w))) continue;\n  const cited = [...new Set((Array.isArray(f.sources) ? f.sources : []).map(Number).filter((n) => Number.isInteger(n) && n >= 1 && n <= sn.snippets.length))].map((n) => sn.snippets[n - 1]);\n  if (!cited.length) continue;\n  const hay = cited.map((c) => norm(c.text)).join(' ');\n  const nums = text.match(/\\d+(?:[.,]\\d+)?/g) || [];\n  const words = text.toLowerCase().split(/[^a-z]+/).filter((w) => w.length >= 4);\n  const ok = nums.length ? nums.every((x) => hay.includes(norm(x))) : words.some((w) => hay.includes(w));\n  if (!ok) continue; // not written in the cited text: the AI made it up\n  const domains = [...new Set(cited.map((c) => c.domain).filter(Boolean))];\n  seen.add(text.toLowerCase());\n  facts.push({ text, confirmed: domains.length >= 2, sources: domains });\n}\nfacts.sort((a, b) => Number(b.confirmed) - Number(a.confirmed)); // stable: the person's own lines stay first\nconst fromAi = facts.length - fromText.length;\nreturn { json: { facts: facts.slice(0, 10).map((f, i) => ({ id: 'f' + (i + 1), ...f })), pictures: sn.pictures, snippetCount: sn.snippets.length, wikiUsed: sn.wikiUsed, wikiPageError: sn.wikiPageError, geminiUsed: !!gx.gOk, geminiError: gx.gError || '', ovError: sn.ovError || '', corpusCount: (sn.corpus || []).length, specsError: sn.specsError, wikiError: sn.wikiError, imagesError: sn.imagesError } };\n"
       }
     },
     {
@@ -1371,13 +1371,21 @@
       "onError": "continueRegularOutput",
       "parameters": {
         "method": "POST",
-        "url": "={{ $('Config').first().json.ollamaUrl }}/api/generate",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googlePalmApi",
         "sendBody": true,
         "contentType": "json",
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ model: $('Car Prepare').first().json.ollamaModel, prompt: $('Car Collect').first().json.prompt, stream: false, format: 'json', options: { temperature: 0.4 } }) }}",
+        "jsonBody": "={{ JSON.stringify({ contents: [{ parts: [{ text: $('Car Collect').first().json.prompt }] }], generationConfig: { temperature: 0.5, maxOutputTokens: 1024, responseMimeType: 'application/json' } }) }}",
         "options": {
-          "timeout": 180000
+          "timeout": 60000
+        }
+      },
+      "credentials": {
+        "googlePalmApi": {
+          "id": "gb6T5RI9lhGcL0W1",
+          "name": "Google Gemini(PaLM) Api account"
         }
       }
     },
@@ -1393,8 +1401,314 @@
       "parameters": {
         "mode": "runOnceForEachItem",
         "language": "javaScript",
-        "jsCode": "// Car video, last step: the answer for the dashboard (details, pictures, voiceover lines and the Facebook caption).\nconst prep = $('Car Prepare').first().json;\nlet fx; try { fx = $('Car Parse').first().json; } catch (e) { fx = $('Car Rewrite Facts').first().json; }\nconst col = $('Car Collect').first().json;\nconst ai = $input.item.json || {};\nif (!prep.ok) return { json: { ok: false, error: prep.error } };\nconst research = prep.route === 'carresearch';\nif (research && !fx.facts.length && !fx.pictures.length) {\n  const why = fx.specsError || fx.imagesError ? ' The search engine did not answer (' + (fx.specsError || fx.imagesError) + '). Check SearXNG.' : '';\n  return { json: { ok: false, error: 'I found no details and no pictures for \"' + prep.vehicle + '\".' + why + ' Check the spelling, or try without the variant.' } };\n}\nconst strip = (v, n) => String(v == null ? '' : v).replace(/https?:\\/\\/\\S+|www\\.\\S+/gi, ' ').replace(/[\\w.+-]+@[\\w-]+\\.[\\w.-]+/g, ' ').replace(/\\+?\\d[\\d\\s().-]{7,}\\d/g, ' ').replace(/#[\\p{L}\\p{N}_]+/gu, ' ').replace(/\\s+/g, ' ').trim().slice(0, n);\nconst blocked = (s) => prep.blockWords.some((w) => s.toLowerCase().includes(w));\nlet data = null;\ntry { let t = String(ai.response || '').trim().replace(/^```(?:json)?/i, '').replace(/```$/, '').trim(); const a = t.indexOf('{'), b = t.lastIndexOf('}'); if (a >= 0 && b > a) data = JSON.parse(t.slice(a, b + 1)); } catch (e) { data = null; }\nconst facts = col.lines.slice(0, 6);\nconst allowed = (prep.vehicle + ' ' + facts.join(' ')).toLowerCase();\nconst wc = (s) => s.split(/\\s+/).filter(Boolean).length;\nconst numbersOk = (s) => (s.match(/\\d+(?:[.,]\\d+)?/g) || []).every((n) => allowed.includes(n.toLowerCase()));\nconst sentence = (s) => { const t = s.replace(/[.!?:;,\\s]+$/, ''); const end = /[!?]\\s*$/.test(s) ? s.trim().slice(-1) : '.'; return t ? t.charAt(0).toUpperCase() + t.slice(1) + end : ''; };\nconst good = (s) => s && wc(s) >= 2 && wc(s) <= 12 && !blocked(s) && numbersOk(s);\nlet usedFallback = false;\nconst hooks = ['Meet the ' + prep.vehicle + '!', 'Say hello to the ' + prep.vehicle + '!', 'Check out this ' + prep.vehicle + '!', 'This is the ' + prep.vehicle + '!'];\nconst lower1 = (t) => t.charAt(0).toLowerCase() + t.slice(1);\nconst punch = (t, k) => { // energetic wording for the details, without adding anything that is not in them\n  let m;\n  if (/\\bengine\\b/i.test(t)) return k % 2 ? 'Under the hood: a ' + t + '!' : 'Powered by a ' + t + '!';\n  if ((m = /^(\\d+) hp$/i.exec(t))) return k % 2 ? 'Packing ' + t + '!' : m[1] + ' hp. Pure power!';\n  if ((m = /^(\\d+) kW$/i.exec(t))) return 'Packing ' + t + ' of power!';\n  if ((m = /^(\\d+) Nm torque$/i.exec(t))) return 'And ' + m[1] + ' Nm of torque!';\n  if (/speed|cvt|dual-clutch|automatic|manual/i.test(t)) return 'Smooth shifting with ' + (/^e-?cvt|^cvt/i.test(t) ? 'a ' : 'an ').replace('an ', /^\\d/.test(t) ? 'an ' : 'a ') + t + (/transmission|gearbox/i.test(t) ? '' : ' transmission') + '!';\n  if (/drive$/i.test(t)) return t + ' for confident grip!';\n  if (/^0-100/i.test(t)) return t + '!';\n  if (/range$/i.test(t)) return t.replace(/ range$/i, '') + ' of range!';\n  if (/battery$/i.test(t)) return 'Backed by a ' + t + '!';\n  if (/L\\/100 km$|mpg$/i.test(t)) return 'And efficient: ' + t + '!';\n  if (/-seat/i.test(t)) return 'Room for everyone: a ' + t.replace(/ layout$/i, '') + ' layout!';\n  if (/touchscreen|display|screen/i.test(t)) return 'Stay connected with a ' + t + '!';\n  return k % 2 ? 'Plus ' + lower1(t) + '!' : 'And ' + lower1(t) + '!';\n};\nlet hook = data ? strip(data.hook, 80) : '';\nif (!good(hook) || wc(hook) > 9) { hook = ''; }\nlet lines = [];\nif (data && Array.isArray(data.lines)) lines = data.lines.map((l) => strip(l, 90)).filter(good).slice(0, facts.length || 6);\nif (facts.length && lines.length < Math.min(facts.length, 2)) { lines = []; }\nif (!hook) { usedFallback = true; hook = hooks[(prep.vehicle.length + facts.length) % hooks.length]; }\nif (!lines.length) { usedFallback = usedFallback || facts.length > 0; lines = facts.map((f, k) => punch(f, k)); }\nconst mt = prep.model.split(/\\s+/).filter(Boolean); const modelWord = ((mt[0] || '').length >= 3 ? mt[0] : mt.join('')).replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 12) || 'INFO';\nconst cta = 'Want the full details? Comment ' + modelWord + (prep.phone ? ' or message us on WhatsApp.' : ' or send us a message.');\nconst script = [sentence(hook), ...lines.map(sentence), cta].filter(Boolean);\nconst cap = [];\ncap.push(hook.replace(/[.!?]+$/, '') + ' \ud83d\ude97');\nconst shown = facts.slice(0, 5);\ncap.push(shown.length >= 3 ? shown.length + ' facts about the ' + prep.vehicle + ':' : 'The ' + prep.vehicle + ':');\nif (shown.length) cap.push(...shown.map((s) => '\u26a1 ' + s));\ncap.push('', (prep.country ? 'Looking for a ' + prep.vehicle + ' in ' + prep.country + '? ' : 'Want the full details? ') + 'Comment ' + modelWord + (prep.phone ? ' or WhatsApp ' + prep.phone : ' or send us a message') + (prep.country ? ' for the full details.' : '.'));\ncap.push('', col.hashtags.join(' '));\nconst out = { ok: true, vehicle: prep.vehicle, voiceover: script.join('\\n'), hook, caption: cap.join('\\n'), hashtags: col.hashtags, keywords: col.keywords.slice(0, 8), searchWorked: col.searchWorked, usedFallback };\nconst notes = [];\nif (research) {\n  if (!fx.facts.length) notes.push('No details could be confirmed from the search results. Add the details yourself.');\n  if (!fx.facts.length || fx.specsError) notes.push((fx.specsError ? 'The SearXNG web search failed (' + String(fx.specsError).slice(0, 80) + '). ' : '') + (fx.wikiUsed ? 'Details came from Wikipedia only.' : 'Wikipedia had no article for this exact year and model either.'));\n  if (fx.facts.length && !fx.facts.some((f) => f.confirmed)) notes.push('No detail was confirmed by two websites. Check each line before you use it.');\n  if (!fx.pictures.length) notes.push('No pictures were found. Upload your own.');\n  Object.assign(out, { facts: fx.facts, pictures: fx.pictures, warnings: notes.filter(Boolean) });\n}\nreturn { json: out };\n"
+        "jsCode": "// Car video, last step: the answer for the dashboard (details, pictures, voiceover lines and the Facebook caption).\nconst prep = $('Car Prepare').first().json;\nlet fx; try { fx = $('Car Parse').first().json; } catch (e) { fx = $('Car Rewrite Facts').first().json; }\nconst col = $('Car Collect').first().json;\nconst ai = $input.item.json || {};\nif (!prep.ok) return { json: { ok: false, error: prep.error } };\nconst research = prep.route === 'carresearch';\nif (research && !fx.facts.length && !fx.pictures.length) {\n  const why = (fx.geminiError ? (/too many requests|quota|rate limit|resource_exhausted|429/i.test(fx.geminiError) ? ' The Gemini free limit is reached (' + fx.geminiError.slice(0, 60) + '). Wait a minute and try again.' : ' Gemini said: ' + fx.geminiError + '. Check the Gemini credential in n8n, or that n8n can reach the internet.') : '') + (fx.specsError || fx.imagesError ? ' The search engine did not answer (' + (fx.specsError || fx.imagesError) + '). Check SearXNG.' : '');\n  return { json: { ok: false, error: 'I found no details and no pictures for \"' + prep.vehicle + '\".' + why + ' Check the spelling, or try without the variant.' } };\n}\nconst strip = (v, n) => String(v == null ? '' : v).replace(/https?:\\/\\/\\S+|www\\.\\S+/gi, ' ').replace(/[\\w.+-]+@[\\w-]+\\.[\\w.-]+/g, ' ').replace(/\\+?\\d[\\d\\s().-]{7,}\\d/g, ' ').replace(/#[\\p{L}\\p{N}_]+/gu, ' ').replace(/\\s+/g, ' ').trim().slice(0, n);\nconst blocked = (s) => prep.blockWords.some((w) => s.toLowerCase().includes(w));\nconst gtxt = ((((ai.candidates || [])[0] || {}).content || {}).parts || []).map((p) => p.text || '').join('');\nlet data = null;\ntry { let t = String(ai.response || gtxt || '').trim().replace(/^```(?:json)?/i, '').replace(/```$/, '').trim(); const a = t.indexOf('{'), b = t.lastIndexOf('}'); if (a >= 0 && b > a) data = JSON.parse(t.slice(a, b + 1)); } catch (e) { data = null; }\nconst facts = col.lines.slice(0, 6);\nconst allowed = (prep.vehicle + ' ' + facts.join(' ')).toLowerCase();\nconst wc = (s) => s.split(/\\s+/).filter(Boolean).length;\nconst numbersOk = (s) => (s.match(/\\d+(?:[.,]\\d+)?/g) || []).every((n) => allowed.includes(n.toLowerCase()));\nconst sentence = (s) => { const t = s.replace(/[.!?:;,\\s]+$/, ''); const end = /[!?]\\s*$/.test(s) ? s.trim().slice(-1) : '.'; return t ? t.charAt(0).toUpperCase() + t.slice(1) + end : ''; };\nconst good = (s) => s && wc(s) >= 2 && wc(s) <= 12 && !blocked(s) && numbersOk(s);\nlet usedFallback = false;\nconst hooks = ['Meet the ' + prep.vehicle + '!', 'Say hello to the ' + prep.vehicle + '!', 'Check out this ' + prep.vehicle + '!', 'This is the ' + prep.vehicle + '!'];\nconst lower1 = (t) => t.charAt(0).toLowerCase() + t.slice(1);\nconst punch = (t, k) => { // energetic wording for the details, without adding anything that is not in them\n  let m;\n  if (/\\bengine\\b/i.test(t)) return k % 2 ? 'Under the hood: a ' + t + '!' : 'Powered by a ' + t + '!';\n  if ((m = /^(\\d+) hp$/i.exec(t))) return k % 2 ? 'Packing ' + t + '!' : m[1] + ' hp. Pure power!';\n  if ((m = /^(\\d+) kW$/i.exec(t))) return 'Packing ' + t + ' of power!';\n  if ((m = /^(\\d+) Nm torque$/i.exec(t))) return 'And ' + m[1] + ' Nm of torque!';\n  if (/speed|cvt|dual-clutch|automatic|manual/i.test(t)) return 'Smooth shifting with ' + (/^e-?cvt|^cvt/i.test(t) ? 'a ' : 'an ').replace('an ', /^\\d/.test(t) ? 'an ' : 'a ') + t + (/transmission|gearbox/i.test(t) ? '' : ' transmission') + '!';\n  if (/drive$/i.test(t)) return t + ' for confident grip!';\n  if (/^0-100/i.test(t)) return t + '!';\n  if (/range$/i.test(t)) return t.replace(/ range$/i, '') + ' of range!';\n  if (/battery$/i.test(t)) return 'Backed by a ' + t + '!';\n  if (/L\\/100 km$|mpg$/i.test(t)) return 'And efficient: ' + t + '!';\n  if (/-seat/i.test(t)) return 'Room for everyone: a ' + t.replace(/ layout$/i, '') + ' layout!';\n  if (/touchscreen|display|screen/i.test(t)) return 'Stay connected with a ' + t + '!';\n  return k % 2 ? 'Plus ' + lower1(t) + '!' : 'And ' + lower1(t) + '!';\n};\nlet hook = data ? strip(data.hook, 80) : '';\nif (!good(hook) || wc(hook) > 9) { hook = ''; }\nlet lines = [];\nif (data && Array.isArray(data.lines)) lines = data.lines.map((l) => strip(l, 90)).filter(good).slice(0, facts.length || 6);\nif (facts.length && lines.length < Math.min(facts.length, 2)) { lines = []; }\nif (!hook) { usedFallback = true; hook = hooks[(prep.vehicle.length + facts.length) % hooks.length]; }\nif (!lines.length) { usedFallback = usedFallback || facts.length > 0; lines = facts.map((f, k) => punch(f, k)); }\nconst mt = prep.model.split(/\\s+/).filter(Boolean); const modelWord = ((mt[0] || '').length >= 3 ? mt[0] : mt.join('')).replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 12) || 'INFO';\nconst cta = 'Want the full details? Comment ' + modelWord + (prep.phone ? ' or message us on WhatsApp.' : ' or send us a message.');\nconst script = [sentence(hook), ...lines.map(sentence), cta].filter(Boolean);\nconst cap = [];\ncap.push(hook.replace(/[.!?]+$/, '') + ' 🚗');\nconst shown = facts.slice(0, 5);\ncap.push(shown.length >= 3 ? shown.length + ' facts about the ' + prep.vehicle + ':' : 'The ' + prep.vehicle + ':');\nif (shown.length) cap.push(...shown.map((s) => '⚡ ' + s));\ncap.push('', (prep.country ? 'Looking for a ' + prep.vehicle + ' in ' + prep.country + '? ' : 'Want the full details? ') + 'Comment ' + modelWord + (prep.phone ? ' or WhatsApp ' + prep.phone : ' or send us a message') + (prep.country ? ' for the full details.' : '.'));\ncap.push('', col.hashtags.join(' '));\nconst out = { ok: true, vehicle: prep.vehicle, voiceover: script.join('\\n'), hook, caption: cap.join('\\n'), hashtags: col.hashtags, keywords: col.keywords.slice(0, 8), searchWorked: col.searchWorked, usedFallback };\nconst notes = [];\nif (research) {\n  if (!fx.facts.length) notes.push('No details could be confirmed from the search results. Add the details yourself.');\n  if (!fx.geminiUsed) {\n    const ge = String(fx.geminiError || '');\n    if (/too many requests|quota|rate limit|resource_exhausted|429/i.test(ge)) notes.push('Gemini free limit reached (' + ge.slice(0, 70) + '). Wait a minute and try again. If it keeps happening, the free daily limit is used up: it resets once a day, or you can switch on billing for the Gemini key in Google AI Studio.');\n    else if (/dns|enotfound|eai_again|getaddrinfo|econnrefused|econnreset|etimedout|timed out|offline|socket|network/i.test(ge)) notes.push('n8n could not reach Google Gemini (' + ge.slice(0, 80) + '). This is a network problem inside Docker, not your credential: see the README, \"Car video cannot reach Gemini\". The slower search was used.');\n    else notes.push('Gemini did not help' + (ge ? ' (' + ge.slice(0, 90) + ')' : '') + ', so the slower search was used. Check the Gemini credential in n8n.');\n  }\n  if (!fx.facts.length || (fx.specsError && !fx.geminiUsed)) notes.push((fx.specsError ? 'The SearXNG web search failed (' + String(fx.specsError).slice(0, 80) + '). ' : '') + (fx.wikiUsed ? 'Details came from Wikipedia only.' : 'Wikipedia had no article for this exact year and model either.'));\n  if (fx.facts.length && !fx.facts.some((f) => f.confirmed)) notes.push('No detail was confirmed by two websites. Check each line before you use it.');\n  if (!fx.pictures.length) notes.push('No pictures were found. Upload your own.');\n  Object.assign(out, { facts: fx.facts, pictures: fx.pictures, warnings: notes.filter(Boolean) });\n}\nreturn { json: out };\n"
       }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "language": "javaScript",
+        "jsCode": "// Car video: ask Gemini (with Google Search) for the EXACT vehicle: right generation, real specifications, names to search pictures with.\nconst prep = $('Car Prepare').first().json;\nif (!prep.ok) return { json: { body: '{}' } };\nconst prompt = [\n  'You are a careful car researcher. Use Google Search to find the EXACT vehicle below and its real specifications.',\n  'Vehicle: ' + prep.vehicle + (prep.country ? '. Market: ' + prep.country : '') + '.',\n  'Make sure you have the right generation for that model year (for example the Toyota Corolla E210 for 2019 to 2025) and the right trim and engine. Never mix in facts of another generation, year or engine.',\n  prep.details ? 'The seller says this (it is true, do not search for it): ' + prep.details.replace(/\\n+/g, '; ').slice(0, 900) : '',\n  'Answer with JSON only (no markdown, no comments) in exactly this shape:',\n  '{\"vehicle\":\"exact full name with the generation code\",\"powertrain\":\"petrol|diesel|hybrid|phev|ev\",\"commons\":\"the name Wikipedia or Wikimedia Commons uses for this generation, for example Toyota Corolla E210\",\"facts\":[{\"text\":\"max 50 characters, for example 1.6L petrol engine\",\"confirmed\":true}],\"image_queries\":[\"a search phrase that finds exterior photos of this exact car\",\"a search phrase that finds interior photos of this exact car\"]}',\n  'Facts: 8 to 10 that matter to a buyer: engine or motor, power, torque, gearbox, fuel economy or range, battery size for electric and plug-in hybrid cars, drive type, seats, number of airbags and key safety, the best features, main dimensions. No price, no opinions, no marketing words, no website names.',\n  '\"confirmed\" is true only when two different websites agree. Leave out any fact you are not sure about for this exact car.'\n].filter(Boolean).join('\\n');\nreturn { json: { body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], tools: [{ google_search: {} }], generationConfig: { temperature: 0.2 } }) } };\n"
+      },
+      "id": "5f1c0b00-0000-4000-8000-000000000201",
+      "name": "Gemini Car Prompt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1260,
+        980
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googlePalmApi",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.body }}",
+        "options": {
+          "timeout": 75000
+        }
+      },
+      "credentials": {
+        "googlePalmApi": {
+          "id": "gb6T5RI9lhGcL0W1",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      },
+      "id": "5f1c0b00-0000-4000-8000-000000000202",
+      "name": "Gemini Car Research",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1460,
+        980
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "language": "javaScript",
+        "jsCode": "// Car video: read Gemini's answer. Facts, the exact name, picture search phrases and the web pages it used (from Google Search).\nconst prep = $('Car Prepare').first().json;\nconst ai = $input.item.json || {};\nconst cut = (v, n) => String(v == null ? '' : v).replace(/[\\u0000-\\u001f]/g, ' ').replace(/https?:\\/\\/\\S+|www\\.\\S+/gi, ' ').replace(/\\s+/g, ' ').trim().slice(0, n);\nconst err = ai.error ? String((ai.error && ai.error.message) || 'failed').slice(0, 140) : '';\nconst cand = (Array.isArray(ai.candidates) ? ai.candidates : [])[0] || {};\nconst raw = (((cand.content || {}).parts) || []).map((p) => p.text || '').join('');\nlet o = null;\ntry { const a = raw.indexOf('{'), b = raw.lastIndexOf('}'); if (a >= 0 && b > a) o = JSON.parse(raw.slice(a, b + 1)); } catch (e) { o = null; }\nconst chunks = ((cand.groundingMetadata || {}).groundingChunks || []).map((c) => c.web || {}).filter((x) => x.uri && /^https:\\/\\//i.test(x.uri));\nconst sites = [...new Set(chunks.map((x) => cut(x.title, 60)).filter(Boolean))].slice(0, 5);\nconst facts = [];\nfor (const f of (o && Array.isArray(o.facts) ? o.facts : [])) {\n  const text = cut(f && f.text, 60);\n  if (text.length < 3 || /\\$|\\busd\\b|\\bprice\\b|\\bpkr\\b|\\baed\\b|\\brs\\.?\\s?\\d/i.test(text) || prep.blockWords.some((x) => text.toLowerCase().includes(x)) || facts.some((y) => y.text.toLowerCase() === text.toLowerCase())) continue;\n  const confirmed = !!(f && f.confirmed);\n  facts.push({ text, confirmed, sources: confirmed ? sites.slice(0, 2) : sites.slice(0, 1) });\n  if (facts.length >= 10) break;\n}\nconst safe = (v, n) => cut(v, n).replace(/[^\\p{L}\\p{N} .,'\\-\\/+()]/gu, '').trim();\nconst queries = (o && Array.isArray(o.image_queries) ? o.image_queries : []).map((x) => safe(x, 100)).filter((x) => x.length >= 6).slice(0, 2);\nconst out = { gOk: facts.length > 0, gError: err || (!o ? 'Gemini sent an answer that could not be read' : !facts.length ? 'Gemini found no usable details' : ''),\n  vehicleExact: safe(o && o.vehicle, 120), powertrain: safe(o && o.powertrain, 12).toLowerCase(), commons: safe(o && o.commons, 80), facts,\n  imageQueries: [queries[0] || prep.imageQuery, queries[1] || prep.imageQuery2], pages: chunks.slice(0, 6).map((x) => ({ url: x.uri, title: cut(x.title, 80) })) };\nreturn { json: out };\n"
+      },
+      "id": "5f1c0b00-0000-4000-8000-000000000203",
+      "name": "Gemini Car Read",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1660,
+        980
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "5f1c0b00-0000-4000-8000-000000000260",
+              "leftValue": "={{ !!($('Gemini Car Read').first().json.gOk && $('Gemini Car Read').first().json.facts.length >= 4) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "5f1c0b00-0000-4000-8000-000000000204",
+      "name": "Gemini Facts Enough?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2420,
+        980
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://api.openverse.org/v1/images/",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "Mozilla/5.0 (compatible; ChiyoAkiDashboard/1.0; +self-hosted n8n)"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 12000
+        },
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "={{ $('Gemini Car Read').first().json.commons || $('Car Prepare').first().json.wikiQuery }}"
+            },
+            {
+              "name": "page_size",
+              "value": "20"
+            },
+            {
+              "name": "license_type",
+              "value": "commercial"
+            },
+            {
+              "name": "category",
+              "value": "photograph"
+            },
+            {
+              "name": "mature",
+              "value": "false"
+            }
+          ]
+        }
+      },
+      "id": "5f1c0b00-0000-4000-8000-000000000205",
+      "name": "Openverse Images",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2900,
+        980
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// Car video: the web pages Gemini used. Each one is opened next to read its main picture.\nlet g = {}; try { g = $('Gemini Car Read').first().json || {}; } catch (e) { g = {}; }\nconst pages = (Array.isArray(g.pages) ? g.pages : []).slice(0, 4);\nif (!pages.length) return [{ json: { url: '', title: '' } }];\nreturn pages.map((p) => ({ json: { url: p.url, title: p.title } }));\n"
+      },
+      "id": "5f1c0b00-0000-4000-8000-000000000206",
+      "name": "Gemini Pages",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3500,
+        980
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $json.url || 'http://invalid.invalid' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "Mozilla/5.0 (compatible; ChiyoAkiDashboard/1.0; +self-hosted n8n)"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 9000,
+          "response": {
+            "response": {
+              "responseFormat": "text"
+            }
+          }
+        }
+      },
+      "id": "5f1c0b00-0000-4000-8000-000000000207",
+      "name": "Page Fetch",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3700,
+        980
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// Car video: the main picture (og:image) of each page. These come from other websites, so the dashboard marks them \"Check rights\".\nconst pages = $('Gemini Pages').all().map((i) => i.json);\nconst dec = (s) => String(s || '').replace(/&amp;/g, '&').replace(/&quot;/g, '\"').replace(/&#0?39;/g, \"'\").replace(/&nbsp;/g, ' ').replace(/\\s+/g, ' ').trim();\nconst out = [];\n$input.all().forEach((it, i) => {\n  const j = it.json || {}; const html = typeof j.data === 'string' ? j.data : ''; const p = pages[i] || {};\n  if (!html || j.error) return;\n  const m = /<meta[^>]+(?:property|name)=[\"']og:image(?::secure_url)?[\"'][^>]*content=[\"']([^\"']+)[\"']/i.exec(html) || /<meta[^>]+content=[\"']([^\"']+)[\"'][^>]+(?:property|name)=[\"']og:image[\"']/i.exec(html);\n  if (!m) return;\n  let u = dec(m[1]); if (u.startsWith('//')) u = 'https:' + u;\n  if (!/^https:\\/\\//i.test(u) || /logo|favicon|sprite|placeholder|default|avatar|banner/i.test(u)) return;\n  const t = dec((/<meta[^>]+property=[\"']og:title[\"'][^>]*content=[\"']([^\"']+)[\"']/i.exec(html) || /<title[^>]*>([^<]{3,200})<\\/title>/i.exec(html) || [])[1]);\n  out.push({ url: u, title: (t || p.title || '').slice(0, 110), site: p.title || '', page: p.url || '' });\n});\nreturn [{ json: { pageImages: out } }];\n"
+      },
+      "id": "5f1c0b00-0000-4000-8000-000000000208",
+      "name": "Page Images",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3900,
+        980
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "5f1c0b00-0000-4000-8000-000000000261",
+              "leftValue": "={{ !!($('Gemini Car Read').first().json.gOk && $('Gemini Car Read').first().json.facts.length >= 4) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "5f1c0b00-0000-4000-8000-000000000209",
+      "name": "Skip Ollama Facts?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2500,
+        620
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googlePalmApi",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ $('Gemini Car Prompt').first().json.body }}",
+        "options": {
+          "timeout": 75000
+        }
+      },
+      "credentials": {
+        "googlePalmApi": {
+          "id": "gb6T5RI9lhGcL0W1",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      },
+      "id": "5f1c0b00-0000-4000-8000-000000000270",
+      "name": "Gemini Car Research Backup",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1660,
+        1160
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "5f1c0b00-0000-4000-8000-000000000271",
+              "leftValue": "={{ !!($json.candidates && $json.candidates.length && !$json.error) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "5f1c0b00-0000-4000-8000-000000000272",
+      "name": "Gemini Answered?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1560,
+        980
+      ]
     }
   ],
   "connections": {
@@ -1657,7 +1971,7 @@
         ],
         [
           {
-            "node": "Wiki Search",
+            "node": "Gemini Car Prompt",
             "type": "main",
             "index": 0
           }
@@ -1712,7 +2026,7 @@
       "main": [
         [
           {
-            "node": "Web Specs 1",
+            "node": "Gemini Facts Enough?",
             "type": "main",
             "index": 0
           }
@@ -1745,7 +2059,7 @@
       "main": [
         [
           {
-            "node": "Web Images",
+            "node": "Openverse Images",
             "type": "main",
             "index": 0
           }
@@ -1767,7 +2081,7 @@
       "main": [
         [
           {
-            "node": "Car Snippets",
+            "node": "Gemini Pages",
             "type": "main",
             "index": 0
           }
@@ -1778,7 +2092,7 @@
       "main": [
         [
           {
-            "node": "Car Facts AI",
+            "node": "Skip Ollama Facts?",
             "type": "main",
             "index": 0
           }
@@ -1944,6 +2258,148 @@
         [
           {
             "node": "Build Post",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini Car Prompt": {
+      "main": [
+        [
+          {
+            "node": "Gemini Car Research",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini Car Research": {
+      "main": [
+        [
+          {
+            "node": "Gemini Answered?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini Car Read": {
+      "main": [
+        [
+          {
+            "node": "Wiki Search",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini Facts Enough?": {
+      "main": [
+        [
+          {
+            "node": "Openverse Images",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Web Specs 1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Openverse Images": {
+      "main": [
+        [
+          {
+            "node": "Web Images",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini Pages": {
+      "main": [
+        [
+          {
+            "node": "Page Fetch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Page Fetch": {
+      "main": [
+        [
+          {
+            "node": "Page Images",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Page Images": {
+      "main": [
+        [
+          {
+            "node": "Car Snippets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Skip Ollama Facts?": {
+      "main": [
+        [
+          {
+            "node": "Car Parse",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Car Facts AI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini Answered?": {
+      "main": [
+        [
+          {
+            "node": "Gemini Car Read",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Gemini Car Research Backup",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini Car Research Backup": {
+      "main": [
+        [
+          {
+            "node": "Gemini Car Read",
             "type": "main",
             "index": 0
           }

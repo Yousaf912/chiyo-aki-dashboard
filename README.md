@@ -247,7 +247,15 @@ Looking for a 2026 Toyota Camry in Jamaica? Comment CAMRY or WhatsApp +92 ... fo
 ```
 6. Choose **Post caption and pictures** (one Facebook post), or **Make video**: watch it, **Download MP4** or **Publish as Reel**.
 
-### What the video looks like
+### Video designs (choose one for every video)
+Under **Post or make a video** pick **Video design**:
+- **Design 1: Bold headlines**: dark background, big condensed headlines, your brand colour as the accent.
+- **Design 2: Showroom**: background in your **logo colour**, white label bars, pictures in a white frame with moving road dashes, a subtitle at the bottom, and **numbers that count up** on screen (for example 0 to 225 HP, 0 to 2.5 L) with a rising counting sound and a soft ding when the number lands. Its last screen shows your logo, the vehicle name, the question and COMMENT bars, the WhatsApp bar and your line of text. **No price is ever shown.**
+- **Design 3: Infographic**: background in the **opposite colour of your logo** (orange logo gives blue), your logo colour for accent bars. Headlines are typed in with a label bar that wipes across. The scene is chosen from each script line: power, torque and acceleration get a white card with a counting number and a **gauge whose needle swings**; range and speed get a big counting number with a **ruler** and a picture that slides along it; battery size gets a **battery pack that fills**; seats, airbags, gears and doors get **numbered tiles** (with a shield for airbags); gearbox lines get **turning gears**; safety lines get a **shield with a tick**; the opening line slides your picture in with speed streaks; every other line shows your picture in a white frame with road dashes. Subtitles appear a few words at a time with the voice. Sounds: typing clicks when a bar is typed, a rising counting sound and a bell when a number lands, a whoosh at every cut. No price is shown. It needs an FFmpeg that can draw SVG pictures (the Docker image has it; the page shows a check). In the sample video the voice covers every other sound, so the clicks, bell and whoosh are made to match the on-screen moves, and music is still optional (`data/music/`).
+- **Design 4: Smart**: reads every line of the script, works out what it is about and builds the scene from **animated icons** chosen for those topics (up to three per line, each with a caption). About 35 icons: pistons moving (engine), spinning turbine (turbo), electric motor, hybrid and plug-in hybrid, battery filling, charging plug with bolts, fuel pump, road with moving lines (range), speedometer needle, torque and energy-recovery arrows, meshing gears (gearbox), four-wheel-drive wheels, snowflake, drive-mode dial, brake disc, airbags, safety shield, camera with waves, headlights with beams, screen, wifi, wireless charging, heated seat, fan, sunroof, wheel, cargo, wrench (warranty), sound, smart key, size arrows, wind over the car, leaf. Numbers in the line count up above the icons. It also works out the kind of vehicle from the whole script (**petrol, diesel, hybrid, plug-in hybrid or electric**) and shows it as a badge on the first scene; the icons follow it (an electric car gets a motor, not an engine, and no turbo or fuel pump; a petrol car gets no charging plug). Lines it finds nothing in show your picture in a frame. Dark background with your logo colour on the icons, the car picture blurred behind them. No price is shown. To add an icon, add it to `server/design-icons4.js` and a word list entry to `TOPICS` in `server/design-smart.js`.
+The brand colour is taken from the logo you upload (or type one under **Brand colour**). More designs can be added later; the list is in `server/videomaker.js` (`DESIGNS`).
+
+### What the video looks like (Design 1)
 Every script line is one scene with a big headline (the last words in orange), a moving picture in a frame, the vehicle name on top, a progress bar, and a **banner** at the bottom (your photo, name, role, email and company logo; switch it off per video with "Banner with your photo and logo"). The voice reads each line, so text and voice always match; soft whooshes mark the cuts. The **last screen** shows your logo, your photo and name, three green tick points, the headline (for example WANT ONE?), an orange **COMMENT "MODEL"** button and a green **WhatsApp +number** button. Optional background music: put an MP3 in `data/music/` (use music you may use).
 
 ### Set up
@@ -263,3 +271,56 @@ Every script line is one scene with a big headline (the last words in orange), a
 - Pictures from other websites are downloaded only from public https addresses (never from your own network).
 - Webhook paths: `/webhook/fbpost-carresearch`, `/webhook/fbpost-carscript`.
 - Demo mode shows example details and pictures; it cannot make a video.
+
+### Car video cannot reach Gemini
+If the Car video screen says "n8n could not reach Google Gemini (The DNS server returned an error ...)", n8n inside Docker cannot look up Google's address. It is not your credential. Test: `docker exec -it n8n nslookup generativelanguage.googleapis.com` (or `docker exec -it n8n wget -qO- https://generativelanguage.googleapis.com`). To fix it, add DNS servers to the n8n service in the compose file that starts n8n, then run `docker compose up -d`:
+
+```yaml
+    dns:
+      - 8.8.8.8
+      - 1.1.1.1
+```
+
+Also try: turn off a VPN, restart Docker Desktop, or in Docker Desktop > Settings > Resources > Network turn off "Enable IPv6" if it is on.
+
+## Photo studio menu (make your car pictures professional, free)
+**Photo studio** is its own menu in the sidebar, with its own screen. You add pictures of your cars and it makes them look professional. Everything runs on your computer and costs nothing. It is separate from Car video: download the results and upload them in Car video, a Facebook post, or anywhere else.
+
+How to use it:
+1. **Add your pictures** (choose several at once, or drop them on the box). JPG, PNG or WEBP, up to 15 MB each; the newest 60 are kept.
+2. **Choose the look**: Auto (light cars on a dark showroom, dark or colourful cars on white), White studio, Dark showroom, Brand colour (the colour of your logo) or Clean only (keeps your background). Choose the shape (Facebook post 4:5, wide 16:9, square, or the original shape) and whether to put **your logo on the number plate** and/or a small logo in the corner.
+3. Press **Make all pictures professional**. Look at **Before and After** for each picture and press **Download**.
+
+What it does to each picture:
+- Fixes light, colour, noise and sharpness gently, so the car keeps its real colour.
+- Finds the **number plate** and puts your **logo** on it, with the same size, angle and light as the plate. If the box is in the wrong place, press **Move plate box**, drag it over the plate, and press **Apply and make again**. Your box is remembered for that picture.
+- Cuts the car out and places it on a generated studio background. The shadow and the reflection follow the line where the tyres touch the floor (also in 3/4 views, where the near tyre is lower than the far one), so the car sits on the floor instead of floating.
+- Keeps only the car: text, logos and other graphics around it (for example in a poster) are removed.
+- Makes the windows dark glass, so the street or buildings that show through the glass in your photo are gone (a tickbox, on by default).
+- Pictures that are not a clear outside view of a whole car (interior, details, a car cut off by the edge) only get the light and colour fix, and the screen says why.
+- Your originals are never changed.
+
+**Set up (once):** the studio is a second container, `photo-studio`. Run `docker compose up -d --build`. The first build downloads the free cut-out model (rembg, about 170 MB) and needs internet; if that download fails, the studio still works with a basic cut-out and the screen says so. The first picture after starting takes up to a minute, the next ones a few seconds each. If the container is not running, the screen says so and a basic light and colour fix is made with FFmpeg (no cut-out, no logo on the plate).
+
+**Good to know**
+- Upload your logo first (Car video > Banner and last screen). A PNG with a transparent background looks best on the plate. The same logo is used here.
+- Number plates are found automatically on front and rear views; on side views none is expected. The plate finder is least sure on a white plate on a white car; the screen then says "not with full certainty", so check the box.
+- Cut-outs of cars with very reflective glass, roof racks or cluttered backgrounds can be rough. Look at After before you use it, and use the original when it is not good.
+- Pictures and results are in `data/photostudio/`. The studio address is `STUDIO_URL` (default `http://photo-studio:8000`, set in `docker-compose.yml`).
+
+### Car poster and more backgrounds (Photo studio menu)
+
+- **Make poster** (button on every picture): type the make, car name, optional version, package banner and engine line, choose a badge (Available in stock, Just arrived, Coming soon, Ready for export, Sold), and write up to four features. Paste a description or a feature list and press **Fill the features**: the icons are chosen from the same icon library as the "Smart" video design (you can change any icon). Pick a background colour, check the company name, tagline, phones and websites (filled from your brand settings, then remembered) and press **Make the poster**. The poster is 1620 x 2025 px (4:5) and has your logo on top, the car cut out of your picture, and no price. It needs the photo-studio container and a picture where the whole car can be cut out.
+- **Backgrounds**: besides white, dark and brand colour there are ten more: soft grey, sky blue, warm beige, mint, lavender, peach (light) and graphite, navy, wine, forest (dark). Shadows and reflections follow the background.
+- After updating run `docker compose up -d --build` (the photo-studio container downloads the Poppins fonts for posters; without internet during the build a plain bold font is used).
+
+
+## Poster designs and ready-made backgrounds (Photo studio menu)
+
+In **Make poster** you now choose a **Poster design**:
+
+- **Photo or colour scene**: your car on one of the **36 ready-made background pictures** (City, Mountain, Showroom, Desert, Coast) or on a colour. Each picture has its own settings, so the car stands on the road or the floor, at a believable size, with a shadow (and a soft reflection on glossy floors). You can still add your own pictures; for those, set the "ground height" slider.
+- **Orange diagonal**, **Minimal white**, **Neon glass**, **Eco green**, **Blueprint callouts**: finished designs with their own background. The car name, package, engine line, badge, 4 features with icons, logo, company, phones and websites come from the form. No price is ever shown.
+
+Rebuild after updating: `docker compose up -d --build` (the studio container has new files: `pdesigns.py`).
+The ready-made pictures are in `server/assets/backgrounds/` (with `index.json`: ground height, crop, size, reflection for each).

@@ -15,6 +15,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg fonts-li
 # without the voice you can still make videos with the voiceover switched off.
 # Headline font (Anton), also non-fatal.
 RUN mkdir -p /opt/fonts && ( curl -fsSL --retry 3 -o /opt/fonts/Anton-Regular.ttf https://raw.githubusercontent.com/google/fonts/main/ofl/anton/Anton-Regular.ttf || rm -f /opt/fonts/Anton-Regular.ttf ) || true
+# Design 2 font (Poppins), also non-fatal.
+RUN ( curl -fsSL --retry 3 -o /opt/fonts/Poppins-ExtraBold.ttf https://raw.githubusercontent.com/google/fonts/main/ofl/poppins/Poppins-ExtraBold.ttf || rm -f /opt/fonts/Poppins-ExtraBold.ttf ) || true
 RUN mkdir -p /opt/piper/voices && ( \
     ARCH=$(uname -m); case "$ARCH" in aarch64|arm64) P=piper_linux_aarch64.tar.gz;; *) P=piper_linux_x86_64.tar.gz;; esac; \
     curl -fsSL --retry 3 -o /tmp/piper.tgz "https://github.com/rhasspy/piper/releases/download/2023.11.14-2/$P" \

@@ -23,6 +23,7 @@ const cnf = new (require('./cnf').Cnf)(config.dataDir, settings);
 const fbposts = new (require('./fbposts').FbPosts)(settings);
 const brand = new (require('./brand').Brand)(settings);
 const carvideo = new (require('./carvideo').CarVideo)(settings, fbposts, brand);
+const photolab = new (require('./photolab').PhotoLab)(brand);
 
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
@@ -280,6 +281,41 @@ async function api(req, res, url) {
       return send(res, 200, await fbposts.publish(mm[1], body.text));
     } catch (e) { return fbFail(e); }
   }
+
+  // ---- Photo studio menu: your car pictures -> professional pictures (free studio container)
+  if (p === '/api/photostudio' && m === 'GET') return send(res, 200, photolab.list());
+  if (p === '/api/photostudio/status' && m === 'GET') { try { return send(res, 200, await photolab.status()); } catch (e) { return fbFail(e); } }
+  if (p === '/api/photostudio/upload' && m === 'POST') { try { return send(res, 200, await photolab.upload(req, url.searchParams.get('name'))); } catch (e) { return fbFail(e); } }
+  mm = p.match(/^\/api\/photostudio\/([0-9a-f]{12})\/(img|make|remove|poster)$/);
+  if (mm) {
+    try {
+      if (mm[2] === 'img' && m === 'GET') return photolab.stream(mm[1], url.searchParams.get('v'), url.searchParams.get('download') === '1', res);
+      if (m === 'POST') {
+        const body = await readBody(req, 16 * 1024).catch(() => null);
+        if (!body) return send(res, 400, { error: 'Could not read the request.' });
+        if (mm[2] === 'make') return send(res, 200, await photolab.make(mm[1], body));
+        if (mm[2] === 'remove') return send(res, 200, photolab.remove(mm[1]));
+        if (mm[2] === 'poster') return send(res, 200, await photolab.poster(mm[1], body));
+      }
+    } catch (e) { return fbFail(e); }
+  }
+  if (p === '/api/photostudio/backgrounds' && m === 'GET') return send(res, 200, photolab.backgrounds());
+  if (p === '/api/photostudio/backgrounds/upload' && m === 'POST') { try { return send(res, 200, await photolab.uploadBackground(req, url.searchParams.get('name'))); } catch (e) { return fbFail(e); } }
+  mm = p.match(/^\/api\/photostudio\/backgrounds\/([0-9a-f]{8})\/(img|update|remove)$/);
+  if (mm) {
+    try {
+      if (mm[2] === 'img' && m === 'GET') return photolab.streamBackground(mm[1], res);
+      if (m === 'POST') {
+        const body = await readBody(req, 4 * 1024).catch(() => null); if (!body) return send(res, 400, { error: 'Could not read the request.' });
+        if (mm[2] === 'update') return send(res, 200, photolab.updateBackground(mm[1], body));
+        if (mm[2] === 'remove') return send(res, 200, photolab.removeBackground(mm[1]));
+      }
+    } catch (e) { return fbFail(e); }
+  }
+  if (p === '/api/photostudio/poster-info' && m === 'GET') return send(res, 200, photolab.posterInfo());
+  if (p === '/api/photostudio/poster-suggest' && m === 'POST') { const body = await readBody(req, 16 * 1024).catch(() => null); if (!body) return send(res, 400, { error: 'Could not read the request.' }); return send(res, 200, { ok: true, features: require('./poster').suggest(body.text) }); }
+  mm = p.match(/^\/api\/photostudio\/icon\/([a-z0-9]{2,16})$/);
+  if (mm && m === 'GET') { try { const png = await require('./poster').iconPng(mm[1], '#' + brand.palette().accent.replace('#', '')); res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'private, max-age=86400' }); return res.end(png); } catch (e) { return fbFail(e); } }
 
   // ---- Car video: details + pictures (n8n) -> caption / English-voice video -> your page
   if (p === '/api/carvideo' && m === 'GET') return send(res, 200, carvideo.list());

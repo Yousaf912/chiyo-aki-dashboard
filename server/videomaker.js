@@ -4,12 +4,21 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
+const { makePalette, makeComplementPalette, makeDarkPalette } = require('./palette');
 
 const W = 1080, H = 1920, FPS = 30, XF = 0.5;
-const ACCENT = '0xF26A21';
 const HEAD_FONTS = [process.env.HEADLINE_FONT, '/opt/fonts/Anton-Regular.ttf', '/usr/share/fonts/truetype/google-fonts/ofl/anton/Anton-Regular.ttf', '/usr/share/fonts/truetype/anton/Anton-Regular.ttf'].filter(Boolean);
 const FONTS = [process.env.FONT_FILE, '/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf', '/usr/share/fonts/truetype/liberation2/LiberationSans-Bold.ttf', '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', '/usr/share/fonts/dejavu/DejaVuSans-Bold.ttf', '/usr/share/fonts/TTF/DejaVuSans-Bold.ttf'].filter(Boolean);
 const findHeadFont = () => HEAD_FONTS.find((f) => { try { return fs.statSync(f).isFile(); } catch { return false; } }) || '';
+const SHOW_FONTS = [process.env.SHOWROOM_FONT, '/opt/fonts/Poppins-ExtraBold.ttf', '/opt/fonts/Poppins-Bold.ttf', '/usr/share/fonts/truetype/google-fonts/Poppins-Bold.ttf', '/usr/share/fonts/truetype/poppins/Poppins-Bold.ttf'].filter(Boolean);
+const findShowFont = () => SHOW_FONTS.find((f) => { try { return fs.statSync(f).isFile(); } catch { return false; } }) || '';
+// The video designs the screen offers. To add one later: add it here and render it in buildVideo (see design-showroom.js).
+const DESIGNS = [
+  { id: 'classic', name: 'Design 1: Bold headlines', note: 'Dark background, big condensed headlines, your colour as the accent.' },
+  { id: 'showroom', name: 'Design 2: Showroom', note: 'Background in your logo colour, white label bars, framed pictures, counting numbers.' },
+  { id: 'infographic', name: 'Design 3: Infographic', note: 'Background in the opposite colour of your logo, typed headlines, cards with counting numbers, gauge, ruler, battery, tiles, shield and gears.' },
+  { id: 'smart', name: 'Design 4: Smart', note: 'Reads every line of the script and picks animated icons for what it says (engine, turbo, battery, charging, brakes, safety, seats ...). Works for petrol, diesel, hybrid, plug-in hybrid and electric. Dark background with your logo colour.' },
+];
 const findFont = () => FONTS.find((f) => { try { return fs.statSync(f).isFile(); } catch { return false; } }) || '';
 
 function run(bin, args, { input, timeoutMs = 600000, cwd } = {}) {
@@ -29,6 +38,7 @@ function run(bin, args, { input, timeoutMs = 600000, cwd } = {}) {
 const FF = process.env.FFMPEG_BIN || 'ffmpeg';
 const FP = process.env.FFPROBE_BIN || 'ffprobe';
 async function ff(args, opts) {
+  if (process.env.VM_DEBUG) { try { fs.writeFileSync(process.env.VM_DEBUG, JSON.stringify(args)); } catch { /* debug only */ } }
   const r = await run(FF, ['-hide_banner', '-loglevel', 'error', '-y', ...args], opts).catch((e) => { if (e.code === 'ENOENT') throw new Error('FFmpeg is not installed on the computer that runs the dashboard.'); throw e; });
   if (r.code !== 0) throw new Error('FFmpeg stopped: ' + r.err.trim().split('\n').slice(-3).join(' ').slice(0, 400));
 }
@@ -71,6 +81,8 @@ async function toolsStatus() {
   items.push({ label: 'FFmpeg (builds the video)', ok: !!f, detail: f ? 'Version ' + f : 'Not installed. Rebuild the dashboard image (README, "Video tools").' });
   const font = findFont();
   items.push({ label: 'Font for the text on the video', ok: !!font, detail: font ? path.basename(findHeadFont() || font) + (findHeadFont() ? '' : ' (the bold headline font Anton is not installed; a plain bold font is used)') : 'No font found. Rebuild the dashboard image (README, "Video tools").' });
+  const svgOk = await (async () => { const d = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'svgchk-')); try { fs.writeFileSync(path.join(d, 'a.svg'), '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" fill="#fff"/></svg>'); const r = await run(FF, ['-hide_banner', '-loglevel', 'error', '-y', '-i', path.join(d, 'a.svg'), '-frames:v', '1', path.join(d, 'a.png')], { timeoutMs: 20000 }); return r.code === 0 && exists(path.join(d, 'a.png')); } catch { return false; } finally { fs.rmSync(d, { recursive: true, force: true }); } })();
+  items.push({ label: 'Icons for video design 3 (SVG in FFmpeg)', ok: svgOk, detail: svgOk ? 'Available' : 'This FFmpeg cannot draw SVG pictures. Designs 1 and 2 still work. Rebuild the dashboard image to get design 3.' });
   const c = voiceConfig();
   const bin = onPath(c.bin), model = c.custom || exists(c.model);
   items.push({ label: 'English voice (Piper)', ok: bin && model, detail: bin && model ? (c.custom ? 'Custom voice command' : path.basename(c.model)) : !bin ? 'Not installed. You can still make videos without voiceover.' : 'Voice file missing: ' + c.model });
@@ -167,11 +179,13 @@ async function makeEndAssets(work, sc, b, fonts) {
   A2.profile = await makeProfile(work, b, fonts);
   const tickFont = findCheckFont();
   for (let k = 0; k < Math.min(3, sc.trust.length); k++) { const text = trim(sc.trust[k], 40); const size = 38; A2.pills.push(await makePill(work, 'trust' + k, { text, size, h: 92, w: even(Math.min(980, 150 + text.length * size * 0.58)), color: '0x16181c', alpha: 0.62, font: fonts.body, tick: !!tickFont, tickFont: tickFont || fonts.body })); }
-  const ct = 'COMMENT "' + sc.cta.word + '"'; A2.comment = await makePill(work, 'comment', { text: ct, size: 56, h: 120, w: even(Math.min(980, 120 + ct.length * 56 * 0.64)), color: ACCENT, font: fonts.body });
+  const ct = 'COMMENT "' + sc.cta.word + '"'; A2.comment = await makePill(work, 'comment', { text: ct, size: 56, h: 120, w: even(Math.min(980, 120 + ct.length * 56 * 0.64)), color: fonts.accent, font: fonts.body });
   if (sc.cta.phone) { const wt = 'WhatsApp  ' + sc.cta.phone; A2.whatsapp = await makePill(work, 'whatsapp', { text: wt, size: 52, h: 112, w: even(Math.min(980, 120 + wt.length * 52 * 0.6)), color: '0x25D366', font: fonts.body }); }
   return A2;
 }
 
+// Thin bar at the top that grows over the whole video (a colour source, so it can move with time).
+const progress = (sc, total, fonts, from, to) => `color=c=${fonts.accent}:s=${W}x12:r=${FPS}:d=${sc.dur.toFixed(3)}[pbar${to}];[${from}][pbar${to}]overlay=x='-${W}+${W}*(${sc.start.toFixed(3)}+t)/${total.toFixed(3)}':y=0:format=auto[${to}]`;
 const A = (t0, d = 0.3) => `min(1,max(0,(t-${t0.toFixed(2)})/${d}))`;
 // One scene: blurred picture behind, headline sliding in, picture card, vehicle name, brand chip, progress bar.
 function sceneFilter(sc, total, fonts, txt) {
@@ -187,19 +201,20 @@ function sceneFilter(sc, total, fonts, txt) {
   const save = (name, t) => { const f = path.join(txt, name); fs.writeFileSync(f, t, 'utf8'); return f; };
   const sh = ':shadowcolor=black@0.7:shadowx=3:shadowy=5';
   // vehicle name on top
-  if (sc.vehicle) { draw(save(`veh${i}.txt`, sc.vehicle.toUpperCase()), 40, 'white@0.9', 96, 0.05, fonts.body, sh); dt.push(`drawbox=x=${(W - 110) / 2}:y=150:w=110:h=6:color=${ACCENT}@1:t=fill`); }
+  if (sc.vehicle) { draw(save(`veh${i}.txt`, sc.vehicle.toUpperCase()), 40, 'white@0.9', 96, 0.05, fonts.body, sh); dt.push(`drawbox=x=${(W - 110) / 2}:y=150:w=110:h=6:color=${fonts.accent}@1:t=fill`); }
   hl.lines.forEach((l, k) => {
     const last = k === hl.lines.length - 1 && hl.lines.length > 1 || (hl.lines.length === 1 && sc.index === 0);
     const y = `${topY + k * lh}+${Math.round(hl.size * 0.5)}*(1-${A(0.05 + k * 0.07, 0.28)})`;
-    draw(save(`h${i}_${k}.txt`, l), hl.size, last ? ACCENT : 'white', y, 0.05 + k * 0.07, fonts.head, sh);
+    draw(save(`h${i}_${k}.txt`, l), hl.size, last ? fonts.accent : 'white', y, 0.05 + k * 0.07, fonts.head, sh);
   });
-  dt.push(`drawbox=x=0:y=0:w=iw:h=12:color=white@0.18:t=fill`, `drawbox=x=0:y=0:w='iw*(${sc.start.toFixed(3)}+t)/${total.toFixed(3)}':h=12:color=${ACCENT}@1:t=fill`);
+  dt.push(`drawbox=x=0:y=0:w=iw:h=12:color=white@0.18:t=fill`);
   const parts = [
     `[0:v]scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},gblur=sigma=38,eq=brightness=-0.3:saturation=1.15,vignette=PI/4,setsar=1[bg]`,
-    `[1:v]scale=${cw * 2}:${ch * 2}:force_original_aspect_ratio=increase,crop=${cw * 2}:${ch * 2},zoompan=z='${z}':x='${x}':y='ih/2-(ih/zoom/2)':d=${N}:s=${cw}x${ch}:fps=${FPS},setsar=1,pad=${cw + 10}:${ch + 10}:5:5:color=${ACCENT}[card]`,
+    `[1:v]scale=${cw * 2}:${ch * 2}:force_original_aspect_ratio=increase,crop=${cw * 2}:${ch * 2},zoompan=z='${z}':x='${x}':y='ih/2-(ih/zoom/2)':d=${N}:s=${cw}x${ch}:fps=${FPS},setsar=1,pad=${cw + 10}:${ch + 10}:5:5:color=${fonts.accent}[card]`,
     `[bg][card]overlay=${cx}:'${cy}+70*pow(1-min(1,t/0.4),2)':eof_action=pass[m0]`,
     ...(sc.banner ? [`[2:v]format=rgba,fade=t=in:st=0.25:d=0.35:alpha=1[ban]`, `[m0][ban]overlay=(W-w)/2:'1700+30*pow(1-min(1,max(0,(t-0.25)/0.35)),2)':format=auto[m]`] : [`[m0]null[m]`]),
-    `[m]${dt.join(',')}${sc.last ? `,fade=t=out:st=${(sc.dur - 0.5).toFixed(2)}:d=0.5` : ''},format=yuv420p[v]`,
+    `[m]${dt.join(',')}[mt]`, progress(sc, total, fonts, 'mt', 'mp'),
+    `[mp]${sc.last ? `fade=t=out:st=${(sc.dur - 0.5).toFixed(2)}:d=0.5,` : ''}format=yuv420p[v]`,
   ];
   return parts.join(';');
 }
@@ -229,18 +244,19 @@ function endScene(sc, total, fonts, txt, A2, b) {
       g.push(`[${n}:v]${it.kind === 'logo' ? 'scale=-2:150:force_original_aspect_ratio=decrease,' : ''}format=rgba,fade=t=in:st=${T0.toFixed(2)}:d=0.3:alpha=1[e${n}]`);
       g.push(`[${cur}][e${n}]overlay=(W-w)/2:'${Y}+40*pow(1-min(1,max(0,(t-${T0.toFixed(2)})/0.35)),2)':format=auto[c${n}]`); cur = 'c' + n; n++;
     } else if (it.kind === 'name') dt.push(`drawtext=fontfile='${q(fonts.head)}':textfile='${q(save('co.txt', b.companyName.toUpperCase()))}':fontsize=90:fontcolor=white:x=(w-text_w)/2:y=${Y}:alpha='${A(T0)}'`);
-    else if (it.kind === 'head') hl.lines.forEach((l, k) => dt.push(`drawtext=fontfile='${q(fonts.head)}':textfile='${q(save('eh' + k + '.txt', l))}':fontsize=${hl.size}:fontcolor=${k === hl.lines.length - 1 && hl.lines.length > 1 ? ACCENT : 'white'}:x=(w-text_w)/2:y='${Y + k * lh}+${Math.round(hl.size * 0.4)}*(1-${A(T0 + k * 0.06, 0.28)})':alpha='${A(T0 + k * 0.06, 0.28)}':shadowcolor=black@0.7:shadowx=3:shadowy=5`));
+    else if (it.kind === 'head') hl.lines.forEach((l, k) => dt.push(`drawtext=fontfile='${q(fonts.head)}':textfile='${q(save('eh' + k + '.txt', l))}':fontsize=${hl.size}:fontcolor=${k === hl.lines.length - 1 && hl.lines.length > 1 ? fonts.accent : 'white'}:x=(w-text_w)/2:y='${Y + k * lh}+${Math.round(hl.size * 0.4)}*(1-${A(T0 + k * 0.06, 0.28)})':alpha='${A(T0 + k * 0.06, 0.28)}':shadowcolor=black@0.7:shadowx=3:shadowy=5`));
     else if (it.kind === 'tag') dt.push(`drawtext=fontfile='${q(fonts.body)}':textfile='${q(save('tag.txt', trim(b.tagline, 60)))}':fontsize=${fitSize(trim(b.tagline, 60), 940, 38, 22, 0.55)}:fontcolor=white@0.88:x=(w-text_w)/2:y=${Y}:alpha='${A(T0)}'`);
   }
-  dt.push(`drawbox=x=0:y=0:w=iw:h=12:color=white@0.18:t=fill`, `drawbox=x=0:y=0:w='iw*(${sc.start.toFixed(3)}+t)/${total.toFixed(3)}':h=12:color=${ACCENT}@1:t=fill`);
-  g.push(`[${cur}]${dt.join(',')},fade=t=out:st=${(sc.dur - 0.5).toFixed(2)}:d=0.5,format=yuv420p[v]`);
+  dt.push(`drawbox=x=0:y=0:w=iw:h=12:color=white@0.18:t=fill`);
+  g.push(`[${cur}]${dt.join(',')}[et]`, progress(sc, total, fonts, 'et', 'ep'), `[ep]fade=t=out:st=${(sc.dur - 0.5).toFixed(2)}:d=0.5,format=yuv420p[v]`);
   return { inputs, filter: g.join(';') };
 }
 
 async function buildVideo(o) {
   const say = (text) => { try { o.onProgress && o.onProgress(text); } catch { /* ignore */ } };
   const body = findFont(); if (!body) throw new Error('No font was found for the text on the video. Rebuild the dashboard image (README, "Video tools").');
-  const headF = findHeadFont(); const fonts = { body, head: headF || body, narrow: !!headF };
+  const headF = findHeadFont(); const pal = makePalette(o.palette && o.palette.accent); const design = DESIGNS.some((d) => d.id === o.design) ? o.design : 'classic';
+  const fonts = { body, head: headF || body, narrow: !!headF, accent: '0x' + pal.accent.slice(1), show: findShowFont() || body };
   const pics = (o.pictures || []).filter((p) => exists(p)); if (!pics.length) throw new Error('Choose at least one picture.');
   const lines = String(o.script || '').split(/\n+/).map((l) => l.replace(/\s+/g, ' ').trim()).filter(Boolean).slice(0, 12);
   if (!lines.length) throw new Error('The script is empty. Write at least one line.');
@@ -250,17 +266,23 @@ async function buildVideo(o) {
     const sizes = []; for (const p of pics) sizes.push(await probeSize(p));
     const brand = o.brand || {}; const bannerOn = o.banner !== false && !!(brand.companyName || brand.personName);
     const bannerPng = bannerOn ? await makeBanner(work, brand, fonts) : '';
+    const srMod = design === 'showroom' ? require('./design-showroom') : null;
+    const pal3 = makeComplementPalette(pal.accent); const logoW = async (f, hh) => { const sz = await probeSize(f).catch(() => null); return sz ? Math.round(sz.w * hh / sz.h) : 320; };
+    const pal4 = makeDarkPalette(pal.accent); const sr = design === 'smart' ? require('./design-smart')({ ff, q, fonts, pal, pal3: pal4, logoWidth: logoW }) : design === 'infographic' ? require('./design-infographic')({ ff, q, fonts, pal, pal3, logoWidth: logoW }) : design === 'showroom' ? Object.assign(srMod({ ff, q, fonts, pal, logoWidth: async (f, hh) => { const sz = await probeSize(f).catch(() => null); return sz ? Math.round(sz.w * hh / sz.h) : 320; } }), { findNumber: srMod.findNumber }) : null; const srLogo = brand.logo && exists(brand.logo) ? brand.logo : ''; const srAssets = sr ? await sr.prepare(work, srLogo) : null;
+    const srCtx = { work, assets: srAssets, bannerPng, brand, logo: brand.logo && exists(brand.logo) ? brand.logo : '' };
+    if (sr && sr.setContext) sr.setContext({ lines, title: o.title });
     // 1. voice, one clip per line, so the text on screen is always in step with the voice
     const voices = [];
     if (o.voice !== false) for (let k = 0; k < lines.length; k++) { say(`Recording the voiceover (${k + 1} of ${lines.length})`); const f = path.join(work, `voice${k}.wav`); const d = await synthVoice(speakable(lines[k]), f); voices.push({ file: f, dur: d }); }
     // 2. plan the scenes
     const scenes = []; let start = 0;
     lines.forEach((text, k) => {
-      const isEnd = k === lines.length - 1 && lines.length > 1 && /\bcomment\s+"?[A-Za-z0-9-]{2,14}"?/i.test(text); const dur = voices.length ? Math.max(isEnd ? 4.2 : 1.7, voices[k].dur + (isEnd ? 1.6 : 0.7)) : Math.min(5, Math.max(1.9, text.split(/\s+/).length * 0.42 + 0.9));
+      const isEnd = k === lines.length - 1 && lines.length > 1 && /\bcomment\s+"?[A-Za-z0-9-]{2,14}"?/i.test(text); let dur = voices.length ? Math.max(isEnd ? 4.2 : 1.7, voices[k].dur + (isEnd ? 1.6 : 0.7)) : Math.min(5, Math.max(1.9, text.split(/\s+/).length * 0.42 + 0.9));
+      if ((design === 'infographic' || design === 'smart') && !isEnd && k > 0) dur = Math.max(dur, sr.minDur({ index: k, text }));
       const pi = k % pics.length; const m = /\bcomment\s+"?([A-Za-z0-9-]{2,14})"?/i.exec(text);
       const cta = k === lines.length - 1 && lines.length > 1 && m ? { word: m[1].toUpperCase(), phone: brand.phone || '' } : null;
       const hText = cta ? (text.split(/[?]/)[0] + '?').replace(/^(.*)$/, (x) => (x.length > 40 ? 'Want the full details?' : x)) : text;
-      scenes.push({ index: k, file: pics[pi], ...sizes[pi], headline: hText, vehicle: o.title, cta, dur, start, last: k === lines.length - 1, banner: !!bannerPng, trust: (brand.trust || []).map((x) => String(x || '').trim()).filter(Boolean).concat(brand.trust && brand.trust.some((x) => String(x || '').trim()) ? [] : (o.trustFallback || [])).slice(0, 3) });
+      scenes.push({ index: k, counts: design === 'showroom' && !(k === lines.length - 1 && m && lines.length > 1) && !!sr.findNumber(text), file: pics[pi], ...sizes[pi], headline: hText, text, voiceDur: voices.length ? voices[k].dur : 0, vehicle: o.title, cta, dur, start, last: k === lines.length - 1, banner: !!bannerPng, trust: (brand.trust || []).map((x) => String(x || '').trim()).filter(Boolean).concat(brand.trust && brand.trust.some((x) => String(x || '').trim()) ? [] : (o.trustFallback || [])).slice(0, 3) });
       start += dur;
     });
     const T = start; if (T > 88) throw new Error('The script is ' + Math.round(T) + ' seconds long. Reels can be at most 90 seconds. Remove some lines.');
@@ -270,7 +292,8 @@ async function buildVideo(o) {
     for (const sc of scenes) {
       say(`Making scene ${sc.index + 1} of ${scenes.length}`);
       const out = path.join(work, `scene${sc.index}.mp4`); let args;
-      if (sc.cta) {
+      if (sr) { const es = sc.cta ? await sr.endScene(sc, T, srCtx) : await sr.scene(sc, T, srCtx); args = [...es.inputs, '-filter_complex', es.filter]; }
+      else if (sc.cta) {
         if (!endAssets) endAssets = await makeEndAssets(work, sc, brand, fonts);
         const es = endScene(sc, T, fonts, work, endAssets, brand);
         args = [...es.inputs, '-filter_complex', es.filter];
@@ -290,12 +313,31 @@ async function buildVideo(o) {
     if (voices.length) { fa.push(`${mixIn.join('')}amix=inputs=${voices.length}:duration=longest:normalize=0,highpass=f=70,equalizer=f=140:t=q:w=1:g=2,equalizer=f=3500:t=q:w=1.2:g=2.5,acompressor=threshold=0.1:ratio=3:attack=5:release=60:makeup=2[voice]`); voiceLabel = '[voice]'; }
     const cuts = scenes.slice(1); const wl = [];
     if (cuts.length) { inputs.push('-i', whoosh); fa.push(`[${ai}:a]asplit=${cuts.length}${cuts.map((_, k) => `[ws${k}]`).join('')}`); cuts.forEach((sc, k) => { const ms = Math.max(0, Math.round((sc.start - 0.12) * 1000)); fa.push(`[ws${k}]volume=${voices.length ? 0.22 : 0.5},adelay=${ms}|${ms}[w${k}]`); wl.push(`[w${k}]`); }); ai++; }
+    // counting numbers: a rising run of ticks while the number climbs (1.5 s, starting 0.45 s into the scene), then a soft ding
+    const counters = scenes.filter((sc) => sc.counts || sc.countAt > 0);
+    if (counters.length) {
+      const ticks = path.join(work, 'ticks.wav'), ding = path.join(work, 'ding.wav');
+      await ff(['-f', 'lavfi', '-i', "aevalsrc='(0.55*sin(2*PI*(520*t+420*t*t))+0.25*sin(2*PI*(1040*t+840*t*t)))*pow(abs(sin(PI*(16+9*t)*t)),3)':d=1.5:s=44100", '-af', 'afade=t=in:st=0:d=0.15,afade=t=out:st=1.35:d=0.15,volume=0.8', ticks]);
+      await ff(['-f', 'lavfi', '-i', "aevalsrc='0.5*sin(2*PI*1568*t)*exp(-5*t)+0.25*sin(2*PI*2349*t)*exp(-7*t)':d=0.7:s=44100", ding]);
+      inputs.push('-i', ticks); const ti = ai++; inputs.push('-i', ding); const di = ai++;
+      fa.push(`[${ti}:a]asplit=${counters.length}${counters.map((_, k) => `[ts${k}]`).join('')}`, `[${di}:a]asplit=${counters.length}${counters.map((_, k) => `[ds${k}]`).join('')}`);
+      counters.forEach((sc, k) => { const c0 = sc.countAt > 0 ? sc.countAt : 0.45; const m1 = Math.round((sc.start + c0) * 1000), m2 = Math.round((sc.start + c0 + 1.5) * 1000); const vol = voices.length ? 0.32 : 0.6; fa.push(`[ts${k}]volume=${vol},adelay=${m1}|${m1}[tk${k}]`, `[ds${k}]volume=${voices.length ? 0.4 : 0.7},adelay=${m2}|${m2}[dg${k}]`); wl.push(`[tk${k}]`, `[dg${k}]`); });
+    }
+    if (design === 'infographic' || design === 'smart') {
+      const typers = scenes.filter((sc) => !sc.cta);
+      if (typers.length) {
+        const click = path.join(work, 'typing.wav');
+        await ff(['-f', 'lavfi', '-i', "aevalsrc='0.7*sin(2*PI*2984*t)*exp(-110*mod(t,0.0417))+0.25*sin(2*PI*1500*t)*exp(-140*mod(t,0.0417))':d=0.55:s=44100", '-af', 'afade=t=out:st=0.4:d=0.15', click]);
+        inputs.push('-i', click); const ci = ai++; fa.push(`[${ci}:a]asplit=${typers.length}${typers.map((_, k) => `[ty${k}]`).join('')}`);
+        typers.forEach((sc, k) => { const ms = Math.round((sc.start + 0.12) * 1000); fa.push(`[ty${k}]volume=${voices.length ? 0.16 : 0.3},adelay=${ms}|${ms}[tc${k}]`); wl.push(`[tc${k}]`); });
+      }
+    }
     const music = o.musicFile && exists(o.musicFile) ? o.musicFile : '';
     let musicLabel = '';
     if (music) { inputs.push('-stream_loop', '-1', '-i', music); fa.push(`[${ai}:a]aformat=sample_rates=44100:channel_layouts=stereo,volume=${voices.length ? 0.1 : 0.45},afade=t=in:st=0:d=1.2[music]`); musicLabel = '[music]'; ai++; }
     const parts = [voiceLabel, ...wl, musicLabel].filter(Boolean);
     inputs.push('-f', 'lavfi', '-t', T.toFixed(2), '-i', 'anullsrc=r=44100:cl=stereo'); parts.push(`[${ai}:a]`);
-    fa.push(`${parts.join('')}amix=inputs=${parts.length}:duration=first:normalize=0,aformat=channel_layouts=stereo,loudnorm=I=-14:TP=-1.5:LRA=9,afade=t=out:st=${Math.max(0, T - 0.6).toFixed(2)}:d=0.6[aout]`);
+    fa.push(`${parts.join('')}amix=inputs=${parts.length}:duration=first:normalize=0,aformat=channel_layouts=stereo,${parts.length > 1 ? 'loudnorm=I=-14:TP=-1.5:LRA=9,' : ''}afade=t=out:st=${Math.max(0, T - 0.6).toFixed(2)}:d=0.6[aout]`);
     const audio = path.join(work, 'audio.m4a');
     await ff([...inputs, '-filter_complex', fa.join(';'), '-map', '[aout]', '-t', T.toFixed(3), '-c:a', 'aac', '-b:a', '192k', '-ar', '44100', audio], { cwd: work });
     // 5. join
@@ -305,7 +347,7 @@ async function buildVideo(o) {
     await ff(['-f', 'concat', '-safe', '0', '-i', path.join(work, 'list.txt'), '-i', audio, '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'copy', '-shortest', '-movflags', '+faststart', final], { cwd: work, timeoutMs: 300000 });
     const duration = await probeDuration(final);
     return { file: 'video.mp4', duration, size: fs.statSync(final).size, scenes: scenes.length, hasVoice: voices.length > 0 };
-  } finally { fs.rmSync(work, { recursive: true, force: true }); }
+  } finally { if (!process.env.VM_KEEP) fs.rmSync(work, { recursive: true, force: true }); }
 }
 
-module.exports = { buildVideo, toolsStatus, synthVoice, probeDuration, findFont, speakable };
+module.exports = { DESIGNS, buildVideo, toolsStatus, synthVoice, probeDuration, findFont, speakable };

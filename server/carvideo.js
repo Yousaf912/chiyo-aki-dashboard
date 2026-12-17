@@ -101,7 +101,7 @@ class CarVideo {
   list() {
     const r = this.settings.repost();
     const projects = [...this.data.projects].sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt))).map((p) => ({ id: p.id, vehicle: p.vehicle, status: p.status, hasVideo: !!p.video, posted: (p.posts || []).length, updatedAt: p.updatedAt }));
-    return { ok: true, configured: this.settings.repostComplete(), demo: this.demo, prefs: { country: r.region, phone: this.phone(), pageName: r.pageName }, projects };
+    return { ok: true, configured: this.settings.repostComplete(), demo: this.demo, prefs: { country: r.region, phone: this.phone(), pageName: r.pageName }, designs: vm.DESIGNS, palette: this.brand ? this.brand.palette() : null, palette3: this.brand ? this.brand.palette3() : null, palette4: this.brand ? this.brand.palette4() : null, projects };
   }
   async tools() {
     if (this.demo) return { ok: true, items: [{ label: 'Demo mode', ok: true, detail: 'Nothing is searched or posted, and no video is made.' }] };
@@ -133,7 +133,7 @@ class CarVideo {
       pictures: (Array.isArray(d.pictures) ? d.pictures : []).slice(0, 18).map((x, i) => ({ id: clean(x.id, 8) || 'p' + (i + 1), title: clean(x.title, 90), thumbUrl: clean(x.thumbUrl, 800), fullUrl: clean(x.fullUrl, 800), source: clean(x.source, 60), pageUrl: clean(x.pageUrl, 800), license: clean(x.license, 40), author: clean(x.author, 60), rights: x.rights === 'free' ? 'free' : 'check', angle: x.angle === 'interior' ? 'interior' : 'exterior', score: Number(x.score) || 0, use: false, demo: !!x.demo })),
       voiceover: clean(d.voiceover, 900), caption: clean(d.caption, 4000), hashtags: Array.isArray(d.hashtags) ? d.hashtags.slice(0, 10).map((h) => clean(h, 40)) : [], keywords: Array.isArray(d.keywords) ? d.keywords.slice(0, 8) : [],
       warnings: (Array.isArray(d.warnings) ? d.warnings : []).slice(0, 5).map((w) => clean(w, 200)), usedFallback: !!d.usedFallback, searchWorked: d.searchWorked !== false,
-      options: { voice: true, music: false, banner: true }, build: { state: 'idle', step: '', error: '' }, video: null, posts: [], createdAt: t, updatedAt: t,
+      options: { voice: true, music: false, banner: true, design: 'classic' }, build: { state: 'idle', step: '', error: '' }, video: null, posts: [], createdAt: t, updatedAt: t,
     };
     // the workflow already ranks the pictures (best exterior ones first, then interior): the first 6 are ticked
     p.pictures.slice(0, 6).forEach((x) => { x.use = true; });
@@ -202,6 +202,7 @@ class CarVideo {
     if (b.options && typeof b.options === 'object') {
       const o = b.options; if (typeof o.voice === 'boolean') p.options.voice = o.voice; if (typeof o.music === 'boolean') p.options.music = o.music;
       if (typeof o.banner === 'boolean') p.options.banner = o.banner;
+      if (typeof o.design === 'string' && vm.DESIGNS.some((d) => d.id === o.design)) p.options.design = o.design;
     }
     p.updatedAt = now(); this.save(); return { ok: true, project: this.view(p) };
   }
@@ -246,7 +247,7 @@ class CarVideo {
       if (!files.length) throw new Error('None of the chosen pictures could be downloaded. Tick other pictures or upload your own.');
       const skipped = this.chosen(p).length - files.length;
       const music = (() => { try { const dir = path.join(config.dataDir, 'music'); const f = p.options.music ? fs.readdirSync(dir).filter((n) => /\.(mp3|m4a|wav|ogg)$/i.test(n)).sort()[0] : ''; return f ? path.join(dir, f) : ''; } catch { return ''; } })();
-      const out = await vm.buildVideo({ dir: this.dir(p), pictures: files, title: p.vehicle, script: p.voiceover, voice: p.options.voice, brand: this.brand.forVideo(p.facts.filter((f) => f.use).map((f) => f.text)), banner: p.options.banner !== false, musicFile: music, onProgress: set });
+      const out = await vm.buildVideo({ dir: this.dir(p), pictures: files, title: p.vehicle, script: p.voiceover, voice: p.options.voice, brand: this.brand.forVideo(p.facts.filter((f) => f.use).map((f) => f.text)), design: p.options.design || 'classic', palette: this.brand.palette(), banner: p.options.banner !== false, musicFile: music, onProgress: set });
       p.video = { file: out.file, duration: Math.round(out.duration * 10) / 10, size: out.size, scenes: out.scenes, hasVoice: out.hasVoice, at: now(), skipped };
       p.build = { state: 'done', step: '', error: '' };
     } catch (e) { p.build = { state: 'error', step: '', error: String(e.message || e).slice(0, 400) }; }

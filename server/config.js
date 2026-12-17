@@ -38,6 +38,8 @@ module.exports = {
   callbackBase: trim(env.APP_CALLBACK_BASE || 'http://host.docker.internal:3000'),
   sheetUrl: env.SHEET_URL || '',
   customersSheetUrl: env.CUSTOMERS_SHEET_URL || '',
+  // The free "photo studio" container (cut-out, plate logo, studio background) used by the Car video screen
+  studioUrl: trim(env.STUDIO_URL || 'http://photo-studio:8000'),
   demo: flag(env.DEMO_MODE),
   dataDir: env.DATA_DIR || path.join(__dirname, '..', 'data'),
   distDir: path.join(__dirname, '..', 'dist'),
